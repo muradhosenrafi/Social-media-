@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { currentUser } from "@/lib/mock-data";
+import { useEffect, useState } from "react";
 import { savePersonalInfo } from "@/lib/personal-info";
 import { saveRegisteredProfile } from "@/lib/registered-profile";
 import { resetVerification } from "@/lib/verification";
@@ -41,6 +40,14 @@ const YEARS = Array.from({ length: 100 }, (_, i) => THIS_YEAR - i);
 
 // নাম: যেকোনো ভাষার অক্ষর (বাংলা/English), স্পেস, . ' - ; ১-৩০ অক্ষর
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{0,29}$/u;
+const USERNAME_RE = /^[a-z0-9._]{3,30}$/;
+const BANGLA_ROMAN = {
+  "অ": "o", "আ": "a", "ই": "i", "ঈ": "i", "উ": "u", "ঊ": "u", "ঋ": "ri", "এ": "e", "ঐ": "oi", "ও": "o", "ঔ": "ou",
+  "া": "a", "ি": "i", "ী": "i", "ু": "u", "ূ": "u", "ৃ": "ri", "ে": "e", "ৈ": "oi", "ো": "o", "ৌ": "ou",
+  "ক": "k", "খ": "kh", "গ": "g", "ঘ": "gh", "ঙ": "ng", "চ": "ch", "ছ": "chh", "জ": "j", "ঝ": "jh", "ঞ": "n",
+  "ট": "t", "ঠ": "th", "ড": "d", "ঢ": "dh", "ণ": "n", "ত": "t", "থ": "th", "দ": "d", "ধ": "dh", "ন": "n",
+  "প": "p", "ফ": "f", "ব": "b", "ভ": "bh", "ম": "m", "য": "j", "র": "r", "ল": "l", "শ": "sh", "ষ": "sh", "স": "s", "হ": "h", "ং": "ng", "ঃ": "h", "ঁ": "n",
+};
 // ইমেইল: example@mail.com
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const PHONE_RE = /^\+?[0-9]{10,15}$/;
@@ -87,6 +94,7 @@ export default function RegisterForm() {
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
+    username: "",
     gender: "male",
     day: "",
     month: "",
@@ -95,8 +103,64 @@ export default function RegisterForm() {
     password: "",
   });
   const [errors, setErrors] = useState({});
+  const [usernameSuggestions, setUsernameSuggestions] = useState([]);
+  const [usernameManuallyEdited, setUsernameManuallyEdited] = useState(false);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    const toUsernamePart = (value) => {
+      const source = value.trim();
+      let romanized = "";
+      for (let index = 0; index < source.length; index += 1) {
+        const char = source[index];
+        if (char === "্") continue;
+        const mapped = BANGLA_ROMAN[char];
+        if (mapped) {
+          romanized += mapped;
+          if (/[ক-হ]/.test(char) && index + 1 < source.length && /[ক-হ]/.test(source[index + 1])) romanized += "a";
+        } else romanized += char;
+      }
+      return romanized.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, "");
+    };
+    const first = toUsernamePart(form.firstName);
+    const last = toUsernamePart(form.lastName);
+    if (!form.firstName.trim() || !form.lastName.trim()) {
+      setUsernameSuggestions([]);
+      return;
+    }
+
+    const fallback = (first && last ? `${first}.${last}` : "dateuser").replace(/\.+/g, ".").replace(/^\.|\.$/g, "").slice(0, 30);
+    if (!usernameManuallyEdited && fallback.length >= 3) {
+      setForm((current) => ({ ...current, username: fallback }));
+    }
+
+    let active = true;
+    const timer = setTimeout(async () => {
+      setSuggestionsLoading(true);
+      try {
+        const params = new URLSearchParams({ firstName: form.firstName.trim(), lastName: form.lastName.trim() });
+        const response = await fetch(`${API_URL}/api/users/username-suggestions?${params}`);
+        const data = await response.json().catch(() => ({}));
+        if (!active || !response.ok || !data.success) return;
+        const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
+        setUsernameSuggestions(suggestions);
+        if (!usernameManuallyEdited && suggestions[0]) {
+          setForm((current) => ({ ...current, username: suggestions[0] }));
+        }
+      } catch {
+        if (active) setUsernameSuggestions([]);
+      } finally {
+        if (active) setSuggestionsLoading(false);
+      }
+    }, 350);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [form.firstName, form.lastName, usernameManuallyEdited]);
 
   const set = (k) => (e) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -117,6 +181,10 @@ export default function RegisterForm() {
     if (!form.lastName.trim()) er.lastName = "Enter your last name.";
     else if (!NAME_RE.test(form.lastName.trim()))
       er.lastName = "Use letters only (max 30 characters).";
+
+    if (!form.username.trim()) er.username = "Choose a username so people can find you.";
+    else if (!USERNAME_RE.test(form.username.trim().toLowerCase()))
+      er.username = "Use 3–30 lowercase letters, numbers, dots, or underscores.";
 
     if (!form.day || !form.month || !form.year) {
       er.dob = "Select your day, month and year of birth.";
@@ -160,6 +228,7 @@ export default function RegisterForm() {
       const contact = form.contact.trim();
       const contactValue = contactMethod === "email" ? contact.toLowerCase() : contact.replace(/[\s()-]/g, "");
       const registration = {
+        username: form.username.trim().toLowerCase(),
         name: `${form.firstName.trim()} ${form.lastName.trim()}`,
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
@@ -235,6 +304,7 @@ export default function RegisterForm() {
         lastName: user.lastName || form.lastName.trim(),
         gender: user.gender || form.gender,
         dob: user.dob || fallbackDob,
+        relationship: user.relationship || "single",
         email: user.email || (contactMethod === "email" ? form.contact.trim().toLowerCase() : ""),
         phone: user.phone || (contactMethod === "phone" ? form.contact.replace(/[\s()-]/g, "") : ""),
         avatar: user.avatar || null,
@@ -258,7 +328,7 @@ export default function RegisterForm() {
         gender: profile.gender,
       });
       resetVerification();
-      router.push(`/profile/${currentUser.username}`);
+      router.push(`/profile/${encodeURIComponent(profile.username)}`);
     };
 
     return (
@@ -318,6 +388,47 @@ export default function RegisterForm() {
           </label>
           {errors.lastName && <p className="mt-1.5 text-sm text-red-500">{errors.lastName}</p>}
         </div>
+      </div>
+
+      <div className="mt-4">
+        <label className={field}>
+          <span className="text-lg font-semibold">@</span>
+          <input
+            className={input}
+            placeholder="Username"
+            autoComplete="username"
+            value={form.username}
+            onChange={(event) => {
+              setUsernameManuallyEdited(true);
+              set("username")(event);
+            }}
+            aria-label="Username"
+            aria-invalid={!!errors.username}
+            maxLength={30}
+          />
+        </label>
+        <p className="mt-1.5 text-xs text-[#6b5b95]">
+          {suggestionsLoading ? "Finding available usernames…" : "Suggested from your name. You can edit it; people can search this username."}
+        </p>
+        {usernameSuggestions.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2" aria-label="Available username suggestions">
+            {usernameSuggestions.map((suggestion) => (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => {
+                  setUsernameManuallyEdited(true);
+                  setForm((current) => ({ ...current, username: suggestion }));
+                  setErrors((current) => ({ ...current, username: undefined }));
+                }}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${form.username === suggestion ? "border-[#e91e63] bg-[#fff0f6] text-[#e91e63]" : "border-[#e6dff0] text-[#6b5b95] hover:border-[#e91e63]"}`}
+              >
+                @{suggestion}
+              </button>
+            ))}
+          </div>
+        )}
+        {errors.username && <p className="mt-1.5 text-sm text-red-500">{errors.username}</p>}
       </div>
 
       <fieldset className="mt-6">

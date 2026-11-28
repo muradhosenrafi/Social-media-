@@ -7,19 +7,21 @@ import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import { useRegisteredProfile } from "@/lib/registered-profile";
 import { useVerification } from "@/lib/verification";
 
-export default function ProfileSummary({ user }) {
+export default function ProfileSummary({ user, initialProfile }) {
   const registeredProfile = useRegisteredProfile();
+  const profile = initialProfile || registeredProfile;
   const verification = useVerification();
-  const name = registeredProfile
-    ? `${registeredProfile.firstName || ""} ${registeredProfile.lastName || ""}`.trim() || user.name
-    : user.name;
-  const avatar = registeredProfile?.avatar || registeredProfile?.profileImage || user.avatar;
+  const name = profile
+    ? `${profile.firstName || ""} ${profile.lastName || ""}`.trim() || profile.username
+    : "Loading profile…";
+  const avatar = profile?.avatar || profile?.profileImage || null;
+  const profileHref = profile?.username ? `/profile/${encodeURIComponent(profile.username)}` : "/profile";
   const verified = verification.status === "verified";
 
   return (
     <div>
       <Link
-        href={`/profile/${user.username}`}
+        href={profileHref}
         className="flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200"
       >
         <Avatar size={38} tone="user" src={avatar} name={name} />

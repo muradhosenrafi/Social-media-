@@ -61,6 +61,7 @@ export default function LoginForm() {
       const sendLogin = async (locationData = {}) => {
         const response = await fetch(`${API_URL}/api/auth/login`, {
           method: "POST",
+          credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...credentials, ...locationData }),
         });

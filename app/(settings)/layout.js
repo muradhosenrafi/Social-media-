@@ -5,14 +5,20 @@ import NoticeBanner from "@/components/layout/NoticeBanner";
 import TopContactBar from "@/components/layout/TopContactBar";
 import SettingsSidebar from "@/components/settings/SettingsSidebar";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
+import { requireAuth } from "@/lib/auth-session";
+import { cookies } from "next/headers";
+import { fetchCurrentProfile } from "@/lib/backend-directory";
 
-export default function SettingsLayout({ children }) {
+export default async function SettingsLayout({ children }) {
+  await requireAuth();
+  const cookieStore = await cookies();
+  const currentProfile = await fetchCurrentProfile();
   return (
-    <LanguageProvider>
+    <LanguageProvider initialLang={cookieStore.get("dateNexa_lang")?.value || null}>
       <div className="min-h-screen overflow-x-hidden bg-surface text-ink">
         <TopContactBar />
         <NoticeBanner />
-        <Header />
+        <Header initialProfile={currentProfile} />
 
         <div className="lg:flex lg:min-h-[calc(100vh-10rem)]">
           <SettingsSidebar />
@@ -21,7 +27,7 @@ export default function SettingsLayout({ children }) {
           </main>
         </div>
 
-        <MobileNav />
+        <MobileNav initialProfile={currentProfile} />
         <FloatingChat />
       </div>
     </LanguageProvider>

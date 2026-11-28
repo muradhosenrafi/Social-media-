@@ -16,18 +16,18 @@ import {
 } from "@/components/ui/Icons";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { currentUser } from "@/lib/mock-data";
 import { useTheme } from "@/lib/useTheme";
-import { useRegisteredProfile } from "@/lib/registered-profile";
+import { clearRegisteredProfile, useRegisteredProfile } from "@/lib/registered-profile";
 import { useVerification } from "@/lib/verification";
 
 const rowCls =
   "flex w-full items-center gap-4 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold transition hover:bg-surface/60 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200";
 
-export default function AccountMenu({ variant = "navbar" }) {
+export default function AccountMenu({ variant = "navbar", initialProfile }) {
   const { t } = useLanguage();
   const { theme, setTheme } = useTheme();
   const registeredProfile = useRegisteredProfile();
+  const profile = initialProfile || registeredProfile;
   const verification = useVerification();
   const router = useRouter();
   const panelId = useId();
@@ -35,13 +35,14 @@ export default function AccountMenu({ variant = "navbar" }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
+  const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
 
   const close = () => setOpen(false);
-  const profileHref = `/profile/${currentUser.username}`;
-  const userName = registeredProfile
-    ? `${registeredProfile.firstName || ""} ${registeredProfile.lastName || ""}`.trim() || currentUser.name
-    : currentUser.name;
-  const userAvatar = registeredProfile?.avatar || registeredProfile?.profileImage || currentUser.avatar;
+  const profileHref = profile?.username ? `/profile/${encodeURIComponent(profile.username)}` : "/profile";
+  const userName = profile
+    ? `${profile.firstName || ""} ${profile.lastName || ""}`.trim() || profile.username
+    : "Loading profile…";
+  const userAvatar = profile?.avatar || profile?.profileImage || null;
   const verified = verification.status === "verified";
 
   useEffect(() => {
@@ -66,10 +67,12 @@ export default function AccountMenu({ variant = "navbar" }) {
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
-      // TODO: API call করে session শেষ করুন, যেমন:
-      // await fetch("/api/auth/logout", { method: "POST" });
-      await new Promise((r) => setTimeout(r, 300));
-    } finally {
+      await fetch(`${API_URL}/api/auth/logout`, { method: "POST", credentials: "include" });
+    } catch {} finally {
+      for (const key of ["dateNexa:userId", "dateNexa:userName", "dateNexa:userLocation", "dateflow.personalInfo", "dateflow.verification"]) {
+        try { localStorage.removeItem(key); } catch {}
+      }
+      clearRegisteredProfile();
       setOpen(false);
       setLoggingOut(false);
       router.push("/login");

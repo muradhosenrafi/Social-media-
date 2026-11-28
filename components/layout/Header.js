@@ -11,7 +11,7 @@ import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import Navbar from "./Navbar";
 import SearchBar from "./SearchBar";
 
-export default function Header() {
+export default function Header({ initialProfile }) {
   const { t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
@@ -73,7 +73,7 @@ export default function Header() {
 
           {/* বড় স্ক্রিনে মেসেজ, নোটিফিকেশন, অ্যাকাউন্ট (ছোট স্ক্রিনে নিচের MobileNav-এ) */}
           <div className="hidden lg:block">
-            <Navbar />
+            <Navbar initialProfile={initialProfile} />
           </div>
         </div>
 

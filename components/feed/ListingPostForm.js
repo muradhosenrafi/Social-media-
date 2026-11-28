@@ -8,6 +8,8 @@ export default function ListingPostForm() {
   const { t } = useLanguage();
   const [audience, setAudience] = useState("public");
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
   const [media, setMedia] = useState([]);
   const mediaRef = useRef(media);
 
@@ -33,10 +35,34 @@ export default function ListingPostForm() {
 
   const removeMedia = (url) => setMedia((current) => current.filter((item) => item.url !== url));
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault();
-    setSubmitted(true);
-    // TODO: API call করে structured post সেভ করুন
+    setSubmitting(true);
+    setError("");
+    const formData = new FormData(event.currentTarget);
+    const payload = {
+      title: String(formData.get("title") || "").trim(),
+      text: String(formData.get("text") || "").trim(),
+      budget: String(formData.get("budget") || "").trim(),
+      duration: String(formData.get("duration") || "").trim(),
+      location: String(formData.get("location") || "").trim(),
+      audience,
+    };
+    try {
+      const response = await fetch("/api/dating-posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || "Could not publish dating post.");
+      setSubmitted(true);
+      window.dispatchEvent(new Event("dateNexa:dating-posted"));
+    } catch (submitError) {
+      setError(submitError.message || "Could not publish dating post.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const fieldClass = "mt-1 w-full rounded-xl border border-ink/15 bg-muted px-4 py-3 text-ink outline-none placeholder:text-ink/50 focus:ring-2 focus:ring-maroon-200";
@@ -50,21 +76,22 @@ export default function ListingPostForm() {
 
       {submitted && (
         <p role="status" className="mb-4 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-700">
-          {t("listing.savedDraft")}
+          Dating post published.
         </p>
       )}
+      {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>}
 
       <form onSubmit={submit} className="space-y-5 rounded-2xl bg-surface p-5 shadow-sm sm:p-6">
         <p className="rounded-xl bg-maroon-50 px-4 py-3 text-sm font-semibold text-maroon-900">{t("listing.datingOnly")}</p>
 
         <label className="block text-sm font-semibold">
           {t("listing.headline")}
-          <input required maxLength={100} className={fieldClass} placeholder={t("listing.headlinePlaceholder")} />
+          <input name="title" required maxLength={100} className={fieldClass} placeholder={t("listing.headlinePlaceholder")} />
         </label>
 
         <label className="block text-sm font-semibold">
           {t("listing.details")}
-          <textarea required maxLength={1500} rows={5} className={fieldClass} placeholder={t("listing.detailsPlaceholder")} />
+          <textarea name="text" required maxLength={1500} rows={5} className={fieldClass} placeholder={t("listing.detailsPlaceholder")} />
         </label>
 
         <div>
@@ -104,19 +131,19 @@ export default function ListingPostForm() {
             {t("listing.budget")}
             <div className="relative mt-1">
               <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-ink/60">৳</span>
-              <input type="number" min="0" step="1" className={`${fieldClass} mt-0 pl-8`} placeholder={t("listing.budgetPlaceholder")} />
+              <input name="budget" type="number" min="0" step="1" className={`${fieldClass} mt-0 pl-8`} placeholder={t("listing.budgetPlaceholder")} />
             </div>
           </label>
           <label className="block text-sm font-semibold">
             {t("listing.duration")}
-            <input maxLength={80} className={fieldClass} placeholder={t("listing.durationPlaceholder")} />
+            <input name="duration" maxLength={80} className={fieldClass} placeholder={t("listing.durationPlaceholder")} />
           </label>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold">
             {t("listing.location")}
-            <input maxLength={100} className={fieldClass} placeholder={t("listing.locationPlaceholder")} />
+            <input name="location" maxLength={100} className={fieldClass} placeholder={t("listing.locationPlaceholder")} />
           </label>
           <label className="block text-sm font-semibold">
             {t("composer.audience")}
@@ -127,8 +154,8 @@ export default function ListingPostForm() {
           </label>
         </div>
 
-        <button type="submit" className="w-full rounded-xl bg-maroon-700 px-5 py-3 font-semibold text-white transition hover:bg-maroon-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200">
-          {t("listing.publish")}
+        <button type="submit" disabled={submitting} className="w-full rounded-xl bg-maroon-700 px-5 py-3 font-semibold text-white transition hover:bg-maroon-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200 disabled:opacity-60">
+          {submitting ? "Publishing…" : t("listing.publish")}
         </button>
       </form>
     </section>

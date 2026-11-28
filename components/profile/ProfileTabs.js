@@ -11,11 +11,12 @@ import {
 } from "@/components/ui/Icons";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import EmptyState from "./EmptyState";
-import { currentUser } from "@/lib/mock-data";
 import { resetVerification, useVerification } from "@/lib/verification";
 import { saveRegisteredProfile } from "@/lib/registered-profile";
+import { useRegisteredProfile } from "@/lib/registered-profile";
 import {
   personalInfoFallback,
+  personalInfoFromProfile,
   readPersonalInfo,
   savePersonalInfo,
 } from "@/lib/personal-info";
@@ -40,7 +41,7 @@ function formatLocation(location) {
   return [division && `${division} Division`, area].filter(Boolean).join(", ");
 }
 
-export default function ProfileTabs({ profile }) {
+export default function ProfileTabs({ profile, isOwner = false }) {
   const { t } = useLanguage();
   const fallback = useMemo(() => personalInfoFallback(profile), [profile]);
   const [active, setActive] = useState("about");
@@ -53,11 +54,15 @@ export default function ProfileTabs({ profile }) {
   const [editError, setEditError] = useState("");
   const [savingField, setSavingField] = useState(false);
   const verification = useVerification();
+  const registeredProfile = useRegisteredProfile();
   const moreRef = useRef(null);
-  const isOwner = profile.username === currentUser.username;
 
   useEffect(() => {
-    setPersonalInfo(readPersonalInfo(fallback));
+    const loadedInfo = isOwner
+      ? personalInfoFromProfile(registeredProfile, readPersonalInfo(fallback))
+      : fallback;
+    setPersonalInfo(loadedInfo);
+    if (isOwner && registeredProfile) savePersonalInfo(loadedInfo);
     if (!isOwner) return;
 
     if (!localStorage.getItem("dateNexa:userId")) return;
@@ -71,7 +76,7 @@ export default function ProfileTabs({ profile }) {
     } catch {
       setSavedLocation("Location unavailable");
     }
-  }, [fallback, isOwner]);
+  }, [fallback, isOwner, registeredProfile]);
 
   const beginEdit = (field) => {
     setEditError("");
@@ -143,6 +148,7 @@ export default function ProfileTabs({ profile }) {
     try {
       const response = await fetch(`${API_URL}/api/profile/${encodeURIComponent(id)}`, {
         method: "PATCH",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });

@@ -6,7 +6,7 @@ import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { hasUnreadNotifications } from "@/lib/mock-data";
 import AccountMenu from "./AccountMenu";
 
-export default function Navbar() {
+export default function Navbar({ initialProfile }) {
   const { t } = useLanguage();
 
   return (
@@ -22,7 +22,7 @@ export default function Navbar() {
         )}
       </IconButton>
 
-      <AccountMenu variant="navbar" />
+      <AccountMenu variant="navbar" initialProfile={initialProfile} />
     </nav>
   );
 }

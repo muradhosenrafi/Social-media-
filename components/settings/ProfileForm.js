@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { currentUser, profiles } from "@/lib/mock-data";
 import { resetVerification, useVerification } from "@/lib/verification";
-import { readPersonalInfo, savePersonalInfo } from "@/lib/personal-info";
-import { saveRegisteredProfile } from "@/lib/registered-profile";
+import { personalInfoFromProfile, readPersonalInfo, savePersonalInfo } from "@/lib/personal-info";
+import { saveRegisteredProfile, useRegisteredProfile } from "@/lib/registered-profile";
 import { Field, Select, btnMain, inputCls } from "./fields";
 
 const me = profiles[currentUser.username];
@@ -38,6 +38,7 @@ const identityKey = (v) => `${v.first.trim()} ${v.last.trim()}|${Number(v.day)}/
 export default function ProfileForm() {
   const { t, lang } = useLanguage();
   const verification = useVerification();
+  const registeredProfile = useRegisteredProfile();
   const formRef = useRef(null);
   const baseline = useRef(identityKey(initial));
   const [v, setV] = useState(initial);
@@ -51,11 +52,14 @@ export default function ProfileForm() {
     const saved = readPersonalInfo(initial);
     let registered = null;
     try { registered = JSON.parse(localStorage.getItem("dateNexa:userProfile") || "null"); } catch {}
-    const loaded = { ...saved, contact: saved.contact || registered?.email || registered?.phone || "" };
+    const loaded = {
+      ...personalInfoFromProfile(registeredProfile || registered, saved),
+      contact: saved.contact || registeredProfile?.email || registeredProfile?.phone || registered?.email || registered?.phone || "",
+    };
     setV(loaded);
     baseline.current = identityKey(loaded);
     try { setDatingRole(localStorage.getItem(ROLE_KEY) || "member"); } catch {}
-  }, []);
+  }, [registeredProfile]);
 
   const set = (k) => (e) => {
     setV((s) => ({ ...s, [k]: e.target.value }));
@@ -113,6 +117,7 @@ export default function ProfileForm() {
       };
       const response = await fetch(`${API_URL}/api/profile/${encodeURIComponent(id)}`, {
         method: "PATCH",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });

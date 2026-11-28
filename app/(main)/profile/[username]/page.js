@@ -3,28 +3,37 @@ import ProfilePosts from "@/components/profile/ProfilePosts";
 import ProfileComposer from "@/components/profile/ProfileComposer";
 import ProfileHeader from "@/components/profile/ProfileHeader";
 import ProfileTabs from "@/components/profile/ProfileTabs";
-import { currentUser, getProfile } from "@/lib/mock-data";
+import { fetchProfileByUsername, fetchUserPosts } from "@/lib/backend-directory";
+import { requireAuth } from "@/lib/auth-session";
 
 export async function generateMetadata({ params }) {
   const { username } = await params;
-  const profile = getProfile(username);
+  const profile = await fetchProfileByUsername(username);
   return { title: profile ? `${profile.name} · DateNexa` : "Profile · DateNexa" };
 }
 
 export default async function ProfilePage({ params }) {
   const { username } = await params;
-  const profile = getProfile(username);
+  const userId = await requireAuth();
+  const profile = await fetchProfileByUsername(username);
   if (!profile) notFound();
+  const posts = await fetchUserPosts(profile.username);
 
-  const isOwner = profile.username === currentUser.username;
+  const isOwner = String(profile.id) === String(userId);
+  const profileUser = {
+    name: profile.name,
+    username: profile.username,
+    avatar: profile.avatar,
+    verified: profile.verified,
+  };
 
   return (
     <div className="space-y-6">
-      <ProfileHeader profile={profile} isOwner={isOwner} />
-      <ProfileTabs profile={profile} />
-      {isOwner && <ProfileComposer user={currentUser} />}
+      <ProfileHeader key={profile.username} profile={profile} isOwner={isOwner} />
+      <ProfileTabs key={profile.username} profile={profile} isOwner={isOwner} />
+      {isOwner && <ProfileComposer user={profileUser} />}
 
-      <ProfilePosts username={profile.username} />
+      <ProfilePosts username={profile.username} initialPosts={posts} />
     </div>
   );
 }

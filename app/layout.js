@@ -1,4 +1,5 @@
 import "./globals.css";
+import ReduxProvider from "@/components/providers/ReduxProvider";
 
 export const metadata = {
   title: "DateNexa",
@@ -13,7 +14,7 @@ export default function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="font-sans">{children}</body>
+      <body className="font-sans"><ReduxProvider>{children}</ReduxProvider></body>
     </html>
   );
 }

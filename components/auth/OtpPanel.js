@@ -75,8 +75,9 @@ export default function OtpPanel({ contact, channel = "email", onBack, onVerifie
     }
     setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/auth/verify-otp`, {
+      const res = await fetch("/api/auth/verify-otp", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [channel]: channel === "email" ? contact.toLowerCase() : contact.replace(/[\s()-]/g, ""), code }),
       });

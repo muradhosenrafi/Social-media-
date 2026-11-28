@@ -4,16 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BellIcon, HomeIcon, MessageIcon, UsersIcon } from "@/components/ui/Icons";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { friendRequestCount, hasUnreadNotifications } from "@/lib/mock-data";
+import { hasUnreadNotifications } from "@/lib/mock-data";
+import { useFriendCounts } from "@/lib/useFriendCounts";
 import AccountMenu from "./AccountMenu";
 
-export default function MobileNav() {
+export default function MobileNav({ initialProfile }) {
   const { t } = useLanguage();
   const pathname = usePathname();
+  const friendCounts = useFriendCounts();
 
   const items = [
     { href: "/", label: t("nav.home"), Icon: HomeIcon },
-    { href: "/friends", label: t("sidebar.allFriends"), Icon: UsersIcon, badge: friendRequestCount },
+    { href: "/friends", label: t("sidebar.allFriends"), Icon: UsersIcon, badge: friendCounts.incoming },
     { href: "/messages", label: t("nav.messages"), Icon: MessageIcon },
     { href: "/notifications", label: t("nav.notifications"), Icon: BellIcon, dot: hasUnreadNotifications },
   ];
@@ -54,7 +56,7 @@ export default function MobileNav() {
         })}
 
         <li className="min-w-0 flex-1">
-          <AccountMenu variant="mobile" />
+          <AccountMenu variant="mobile" initialProfile={initialProfile} />
         </li>
       </ul>
     </nav>

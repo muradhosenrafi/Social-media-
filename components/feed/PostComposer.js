@@ -1,20 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Avatar from "@/components/ui/Avatar";
 import { CloseIcon, ImageIcon } from "@/components/ui/Icons";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { addPost } from "@/lib/posts-store";
 import { useRegisteredProfile } from "@/lib/registered-profile";
 
-export default function PostComposer({ user }) {
+export default function PostComposer({ user, initialProfile }) {
   const { t } = useLanguage();
   const registeredProfile = useRegisteredProfile();
-  const displayUser = registeredProfile
+  const profile = initialProfile || registeredProfile;
+  const displayUser = profile
     ? {
         ...user,
-        name: `${registeredProfile.firstName || ""} ${registeredProfile.lastName || ""}`.trim() || user.name,
-        avatar: registeredProfile.avatar || registeredProfile.profileImage || user.avatar,
+        name: `${profile.firstName || ""} ${profile.lastName || ""}`.trim() || profile.username || user.name,
+        username: profile.username || user.username,
+        verified: profile.verified ?? user.verified,
+        avatar: profile.avatar || profile.profileImage || user.avatar,
       }
     : user;
   const [open, setOpen] = useState(false);
@@ -22,8 +25,22 @@ export default function PostComposer({ user }) {
   const [file, setFile] = useState(null);
   const [audience, setAudience] = useState("public");
   const [collaborator, setCollaborator] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [error, setError] = useState("");
+  const [posting, setPosting] = useState(false);
+  const [postStatus, setPostStatus] = useState("");
   const fileInput = useRef(null);
   const placeholder = t("composer.placeholder");
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   const close = () => {
     setOpen(false);
@@ -31,31 +48,105 @@ export default function PostComposer({ user }) {
     setFile(null);
     setAudience("public");
     setCollaborator("");
+    setError("");
     if (fileInput.current) fileInput.current.value = "";
+  };
+
+  const selectFile = (event) => {
+    let selected = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    if (!selected) return;
+    if (!selected.type) {
+      const extension = selected.name.split(".").pop()?.toLowerCase();
+      const inferredType = ({
+        jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif",
+        mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime",
+      })[extension];
+      if (inferredType) selected = new File([selected], selected.name, { type: inferredType, lastModified: selected.lastModified });
+    }
+    const image = ["image/jpeg", "image/png", "image/webp", "image/gif"].includes(selected.type);
+    const video = ["video/mp4", "video/webm", "video/quicktime"].includes(selected.type);
+    const maxBytes = image ? 10 * 1024 * 1024 : 100 * 1024 * 1024;
+    if (!image && !video) {
+      setError("Choose a valid image or video file.");
+      return;
+    }
+    if (selected.size > maxBytes) {
+      setError("This file is too large to upload. Choose a smaller file.");
+      return;
+    }
+    setError("");
+    setFile(selected);
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!text.trim() && !file) return;
-    let image = null;
-    if (file && file.type.startsWith("image/")) {
-      image = await new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(file);
+    setPosting(true);
+    setError("");
+    try {
+      let media = null;
+      if (file) {
+        setPostStatus("Preparing secure upload…");
+        const resourceType = file.type.startsWith("video/") ? "video" : "image";
+        const signatureResponse = await fetch("/api/posts/upload-signature", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resourceType, mimeType: file.type, fileName: file.name }),
+        });
+        const signatureData = await signatureResponse.json().catch(() => ({}));
+        if (!signatureResponse.ok || !signatureData.success) throw new Error(signatureData.message || "Could not prepare media upload.");
+
+        const uploadBody = new FormData();
+        uploadBody.append("file", file);
+        uploadBody.append("api_key", signatureData.apiKey);
+        uploadBody.append("timestamp", String(signatureData.timestamp));
+        uploadBody.append("public_id", signatureData.publicId);
+        uploadBody.append("overwrite", String(signatureData.overwrite));
+        uploadBody.append("signature", signatureData.signature);
+        setPostStatus(`Uploading ${resourceType} to Cloudinary…`);
+        const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signatureData.cloudName}/${resourceType}/upload`, {
+          method: "POST",
+          body: uploadBody,
+        });
+        const uploaded = await uploadResponse.json().catch(() => ({}));
+        if (!uploadResponse.ok || !uploaded.secure_url) {
+          const cloudinaryMessage = uploaded.error?.message || "";
+          const message = /size|large|limit/i.test(cloudinaryMessage)
+            ? "This file is too large to upload. Choose a smaller file."
+            : cloudinaryMessage || "Cloudinary upload failed.";
+          throw new Error(message);
+        }
+        media = {
+          secureUrl: uploaded.secure_url,
+          publicId: uploaded.public_id,
+          resourceType: uploaded.resource_type,
+          format: uploaded.format,
+          bytes: uploaded.bytes,
+          width: uploaded.width,
+          height: uploaded.height,
+          duration: uploaded.duration,
+          version: uploaded.version,
+          signature: uploaded.signature,
+        };
+      }
+
+      setPostStatus("Saving post…");
+      const response = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: text.trim(), visibility: audience, collaborator: collaborator.trim(), media }),
       });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || "Could not publish post.");
+      addPost(data.post);
+      close();
+    } catch (submitError) {
+      setError(submitError.message || "Could not publish post.");
+    } finally {
+      setPosting(false);
+      setPostStatus("");
     }
-    addPost({
-      id: `post-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      user: { name: displayUser.name, username: displayUser.username, verified: user.verified, avatar: displayUser.avatar },
-      timeAgo: { bn: "এখনই", en: "Just now" },
-      text: text.trim(),
-      image,
-      audience,
-      collaborator: collaborator.trim(),
-    });
-    close();
   };
 
   return (
@@ -145,7 +236,18 @@ export default function PostComposer({ user }) {
                 />
               </div>
 
-              {file && <p className="mx-5 mb-3 truncate rounded-lg bg-muted px-3 py-2 text-sm">{file.name}</p>}
+              {file && (
+                <div className="mx-5 mb-4 overflow-hidden rounded-xl border border-ink/10 bg-muted">
+                  {file.type.startsWith("video/")
+                    ? <video src={previewUrl} controls className="max-h-64 w-full bg-black object-contain" />
+                    : <img src={previewUrl} alt="Post preview" className="max-h-64 w-full object-contain" />}
+                  <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                    <span className="truncate">{file.name}</span>
+                    <button type="button" onClick={() => setFile(null)} className="font-semibold text-red-700">Remove</button>
+                  </div>
+                </div>
+              )}
+              {error && <p role="alert" className="mx-5 mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
               <div className="mx-5 mb-4 flex items-center justify-between rounded-xl border border-ink/15 p-3">
                 <span className="text-sm font-semibold">{t("composer.addToPost")}</span>
@@ -155,9 +257,9 @@ export default function PostComposer({ user }) {
                   <input
                     ref={fileInput}
                     type="file"
-                    accept="image/*,video/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                     className="sr-only"
-                    onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                    onChange={selectFile}
                   />
                 </label>
               </div>
@@ -165,10 +267,10 @@ export default function PostComposer({ user }) {
               <div className="px-5 pb-5">
                 <button
                   type="submit"
-                  disabled={!text.trim() && !file}
+                  disabled={posting || (!text.trim() && !file)}
                   className="w-full rounded-lg bg-maroon-700 py-2.5 font-semibold text-white transition hover:bg-maroon-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {t("composer.post")}
+                  {posting ? postStatus || "Posting…" : t("composer.post")}
                 </button>
               </div>
             </form>
