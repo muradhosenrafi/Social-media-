@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "@/components/ui/Avatar";
-import { ChevronDownIcon, CloseIcon, ImageIcon, PencilIcon } from "@/components/ui/Icons";
+import { ChevronDownIcon, CloseIcon, ImageIcon } from "@/components/ui/Icons";
 import Link from "next/link";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
@@ -85,12 +85,54 @@ export default function ProfileHeader({ profile, isOwner }) {
   const [nameDraft, setNameDraft] = useState({ first: fallback.first, last: fallback.last });
   const [nameError, setNameError] = useState("");
   const [uploadError, setUploadError] = useState("");
+  const [friendStatus, setFriendStatus] = useState(null);
+  const [friendBusy, setFriendBusy] = useState(false);
+  const [friendError, setFriendError] = useState("");
   const avatarInput = useRef(null);
   const coverInput = useRef(null);
   const coverFrame = useRef(null);
   const lastCoverPointer = useRef(null);
   const profileCropFrame = useRef(null);
   const lastProfilePointer = useRef(null);
+
+  useEffect(() => {
+    if (isOwner || !profile.id) return;
+    let active = true;
+    fetch("/api/friends", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (!active || !data?.success) return;
+        const friend = data.friends?.find((item) => item.user.id === profile.id);
+        const incoming = data.incomingRequests?.find((item) => item.user.id === profile.id);
+        const outgoing = data.outgoingRequests?.find((item) => item.user.id === profile.id);
+        setFriendStatus(friend ? { status: "friend" } : incoming ? { status: "incoming", requestId: incoming.requestId } : outgoing ? { status: "outgoing", requestId: outgoing.requestId } : { status: "none" });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isOwner, profile.id]);
+
+  const updateFriendStatus = async () => {
+    if (!friendStatus || friendStatus.status === "friend") return;
+    setFriendBusy(true);
+    setFriendError("");
+    try {
+      const accepting = friendStatus.status === "incoming";
+      const cancelling = friendStatus.status === "outgoing";
+      const response = await fetch(accepting || cancelling
+        ? `/api/friends/requests/${encodeURIComponent(friendStatus.requestId)}`
+        : `/api/friends/requests/${encodeURIComponent(profile.id)}`, {
+        method: accepting ? "PATCH" : cancelling ? "DELETE" : "POST",
+        ...(accepting ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "accept" }) } : {}),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "Could not update friend request.");
+      setFriendStatus({ status: accepting ? "friend" : cancelling ? "none" : "outgoing" });
+      window.dispatchEvent(new Event("dateNexa:friends-changed"));
+      window.dispatchEvent(new Event("dateNexa:notifications-changed"));
+    } catch (error) {
+      setFriendError(error.message || "Could not update friend request. Please try again.");
+    } finally { setFriendBusy(false); }
+  };
 
   useEffect(() => {
     try {
@@ -375,93 +417,12 @@ export default function ProfileHeader({ profile, isOwner }) {
               style={{ objectPosition: `${coverPosition.x}% ${coverPosition.y}%` }}
             />
           )}
-          {isOwner && repositioningCover && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-2">
-              <span className="rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">{t("profile.dragCover")}</span>
-              <div className="pointer-events-auto flex gap-2" onPointerDown={(event) => event.stopPropagation()}>
-              <button
-                type="button"
-                onClick={saveCoverPosition}
-                disabled={photoBusy === "cover-position"}
-                className="rounded-lg bg-maroon-700 px-3 py-2 text-sm font-semibold text-white shadow disabled:opacity-60"
-              >
-                {photoBusy === "cover-position" ? t("settings.saving") : t("profile.savePosition")}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCoverPosition(savedCoverPosition);
-                  setRepositioningCover(false);
-                }}
-                className="rounded-lg bg-surface/95 px-3 py-2 text-sm font-semibold text-ink shadow"
-              >
-                {t("profile.cancelPosition")}
-              </button>
-              </div>
-            </div>
-          )}
-          {isOwner && !repositioningCover && (
-            <div className="absolute bottom-3 right-3">
-              <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={uploadImage("cover")} />
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={photoBusy === "cover"}
-                  onClick={() => coverInput.current?.click()}
-                  className="inline-flex items-center gap-2 rounded-lg bg-surface/90 px-3 py-2 text-sm font-semibold text-ink shadow transition hover:bg-surface disabled:opacity-60"
-                >
-                  <ImageIcon className="h-4 w-4" />
-                  {photoBusy === "cover" ? t("settings.saving") : t("profile.editCover")}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("profile.coverOptions")}
-                  aria-expanded={coverMenuOpen}
-                  onClick={() => setCoverMenuOpen((open) => !open)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-surface/90 text-ink shadow hover:bg-surface"
-                >
-                  <ChevronDownIcon className="h-4 w-4" />
-                </button>
-              </div>
-              {coverMenuOpen && (
-                <div className="absolute bottom-full right-0 z-20 mb-2 w-56 overflow-hidden rounded-xl bg-surface py-1 text-sm text-ink shadow-xl ring-1 ring-black/10">
-                  {cover && <button type="button" onClick={() => { setCoverMenuOpen(false); setRepositioningCover(true); }} className="block w-full px-4 py-2.5 text-left hover:bg-muted">{t("profile.repositionCover")}</button>}
-                  {(hasCoverPhoto || cover) && <button type="button" onClick={() => removePhoto("cover")} className="block w-full px-4 py-2.5 text-left text-red-600 hover:bg-red-50">{t("profile.removePhoto")}</button>}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
       <div className="-mt-12 flex flex-col items-center px-4">
         <div className="relative">
           <Avatar size={96} tone="soft" src={avatar?.includes("/image/upload/") ? avatar.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_256,c_limit/") : avatar} name={[personalInfo.first, personalInfo.last].filter(Boolean).join(" ") || profile.name} className="ring-4 ring-surface" />
-          {isOwner && (
-            <>
-              <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" onChange={uploadImage("profile")} />
-              <button
-                type="button"
-                aria-label={t("profile.editPhoto")}
-                disabled={photoBusy === "profile"}
-                onClick={() => avatarInput.current?.click()}
-                className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-ink shadow ring-2 ring-surface transition hover:bg-maroon-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200"
-              >
-                <ImageIcon className="h-5 w-5" />
-              </button>
-              {(hasProfilePhoto || avatar) && (
-                <button
-                  type="button"
-                  aria-label={t("profile.removePhoto")}
-                  title={t("profile.removePhoto")}
-                  onClick={() => removePhoto("profile")}
-                  className="absolute right-0 top-0 flex h-7 w-7 items-center justify-center rounded-full bg-surface text-red-600 shadow ring-2 ring-surface hover:bg-red-50"
-                >
-                  <CloseIcon className="h-4 w-4" />
-                </button>
-              )}
-            </>
-          )}
         </div>
 
         {uploadError && <p role="alert" className="mt-2 text-center text-sm text-red-600">{uploadError}</p>}
@@ -508,16 +469,6 @@ export default function ProfileHeader({ profile, isOwner }) {
               {[personalInfo.first, personalInfo.last].filter(Boolean).join(" ") || profile.name}
               {verified && <VerifiedBadge size={18} />}
             </h1>
-            {isOwner && (
-              <Link
-                href="/settings/verification"
-                aria-label={t("settings.field.firstName")}
-                className="inline-flex items-center gap-1 rounded-lg bg-muted px-2.5 py-1 text-xs font-semibold text-maroon-700 hover:bg-maroon-100"
-              >
-                <PencilIcon className="h-3.5 w-3.5" />
-                {t("profile.edit")}
-              </Link>
-            )}
           </div>
         )}
         {isOwner && !verified && (
@@ -527,6 +478,14 @@ export default function ProfileHeader({ profile, isOwner }) {
           >
             {t("profile.verifyNotice")}
           </Link>
+        )}
+        {!isOwner && friendStatus && (
+          <div className="mt-3 text-center">
+            <button type="button" onClick={updateFriendStatus} disabled={friendBusy || friendStatus.status === "friend"} className={`rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-70 ${friendStatus.status === "friend" ? "bg-muted text-ink" : "bg-maroon-700 text-white hover:bg-maroon-900"}`}>
+              {friendBusy ? "Saving…" : friendStatus.status === "friend" ? "Friends" : friendStatus.status === "incoming" ? "Accept friend request" : friendStatus.status === "outgoing" ? "Cancel request" : "Add friend"}
+            </button>
+            {friendError && <p role="alert" className="mt-2 text-sm text-red-600">{friendError}</p>}
+          </div>
         )}
       </div>
 

@@ -14,7 +14,7 @@ export default function MessagesPage() {
         {chatContacts.map((contact) => (
           <li key={contact.id}>
             <Link
-              href={`/profile/${contact.name}`}
+              href={`/profile/${encodeURIComponent(contact.username)}`}
               className="flex items-center gap-4 rounded-xl p-2 transition hover:bg-ink/5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200"
             >
               <Avatar size={48} tone="soft" src={contact.avatar} name={contact.name} />

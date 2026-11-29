@@ -58,7 +58,7 @@ In App Router, `page.js` files render frontend routes and `route.js` files handl
 
 - `lib/mock-data.js` supplies demo profile, friend, chat, story, and post data.
 - Login and registration currently validate in the browser and use demo navigation/OTP behavior; there is no auth API or database persistence in this repository.
-- Profile photo/cover changes and verification demo state use browser storage. Production identity checks require a real verification backend/provider.
+- Profile photo/cover changes use the existing profile API. NID and selfie submissions are stored as private MongoDB verification records and require manual review in the admin dashboard; the browser keeps only the resulting status, not the ID images.
 - Payment method Link/Unlink controls are UI state only; no payment gateway is connected.
 - Special-post form shows a local draft confirmation and previews selected media, but its submit handler has a TODO for saving posts through an API.
 - `/report-problem` opens WhatsApp or Telegram; it does not store a support ticket in this app.

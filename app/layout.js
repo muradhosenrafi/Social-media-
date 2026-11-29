@@ -1,4 +1,5 @@
 import "./globals.css";
+import Script from "next/script";
 import ReduxProvider from "@/components/providers/ReduxProvider";
 
 export const metadata = {
@@ -12,7 +13,9 @@ export default function RootLayout({ children }) {
   return (
     <html lang="bn" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <Script id="date-nexa-theme-init" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
       </head>
       <body className="font-sans"><ReduxProvider>{children}</ReduxProvider></body>
     </html>

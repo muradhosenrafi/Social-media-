@@ -29,7 +29,7 @@ export default function DatingHub() {
     try {
       const saved = localStorage.getItem(KEY);
       setRequests(saved ? JSON.parse(saved) : []);
-      setRole(localStorage.getItem(ROLE_KEY) || "member");
+      setRole(registeredProfile?.datingRole || localStorage.getItem(ROLE_KEY) || "member");
     } catch {
       setRequests([]);
     }
@@ -43,7 +43,7 @@ export default function DatingHub() {
       .catch((error) => { if (active) setPostsError(error.message || "Could not load dating posts."); })
       .finally(() => { if (active) setPostsLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [registeredProfile?.datingRole]);
 
   const saveRequests = (next) => {
     setRequests(next);

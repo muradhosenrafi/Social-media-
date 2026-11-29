@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/Icons";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import EmptyState from "./EmptyState";
+import ProfileFriendsTab from "./ProfileFriendsTab";
 import { resetVerification, useVerification } from "@/lib/verification";
 import { saveRegisteredProfile } from "@/lib/registered-profile";
 import { useRegisteredProfile } from "@/lib/registered-profile";
@@ -199,21 +200,18 @@ export default function ProfileTabs({ profile, isOwner = false }) {
       Icon: CakeIcon,
       text: dateOfBirth || t("profile.notSet"),
       label: t("settings.field.dob"),
-      editable: true,
     },
     {
       key: "gender",
       Icon: PersonIcon,
       text: personalInfo.gender ? t(`settings.gender.${personalInfo.gender}`) : t("profile.notSet"),
       label: t("settings.field.gender"),
-      editable: true,
     },
     {
       key: "status",
       Icon: HeartOutlineIcon,
       text: personalInfo.status ? t(`profile.status.${personalInfo.status}`) : t("profile.notSet"),
       label: t("settings.field.status"),
-      editable: true,
     },
   ];
 
@@ -353,6 +351,8 @@ export default function ProfileTabs({ profile, isOwner = false }) {
               </li>
             ))}
           </ul>
+        ) : active === "friends" ? (
+          <ProfileFriendsTab username={profile.username} />
         ) : (
           <EmptyState messageKey="profile.empty" />
         )}

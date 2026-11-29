@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import ProfilePosts from "@/components/profile/ProfilePosts";
 import ProfileComposer from "@/components/profile/ProfileComposer";
 import ProfileHeader from "@/components/profile/ProfileHeader";
@@ -17,6 +17,9 @@ export default async function ProfilePage({ params }) {
   const userId = await requireAuth();
   const profile = await fetchProfileByUsername(username);
   if (!profile) notFound();
+  if (username.trim().toLowerCase() !== profile.username.toLowerCase()) {
+    redirect(`/profile/${encodeURIComponent(profile.username)}`);
+  }
   const posts = await fetchUserPosts(profile.username);
 
   const isOwner = String(profile.id) === String(userId);
@@ -29,8 +32,8 @@ export default async function ProfilePage({ params }) {
 
   return (
     <div className="space-y-6">
-      <ProfileHeader key={profile.username} profile={profile} isOwner={isOwner} />
-      <ProfileTabs key={profile.username} profile={profile} isOwner={isOwner} />
+      <ProfileHeader key={`header-${profile.username}`} profile={profile} isOwner={isOwner} />
+      <ProfileTabs key={`tabs-${profile.username}`} profile={profile} isOwner={isOwner} />
       {isOwner && <ProfileComposer user={profileUser} />}
 
       <ProfilePosts username={profile.username} initialPosts={posts} />

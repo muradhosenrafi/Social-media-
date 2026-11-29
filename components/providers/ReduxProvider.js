@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { Provider } from "react-redux";
 import { clearProfile, setProfile } from "@/store/authSlice";
 import { makeStore } from "@/store/store";
+import { saveVerification } from "@/lib/verification";
 
 const PROFILE_KEY = "dateNexa:userProfile";
 const PROFILE_EVENT = "dateNexa:userProfile-change";
@@ -49,7 +50,15 @@ export default function ReduxProvider({ children }) {
     fetch(`${API_URL}/api/auth/me`, { credentials: "include", cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
-        if (active && data?.success && data.user) store.dispatch(setProfile(data.user));
+        if (active && data?.success && data.user) {
+          store.dispatch(setProfile(data.user));
+          fetch(`${API_URL}/api/verification/me`, { credentials: "include", cache: "no-store" })
+            .then((response) => response.ok ? response.json() : null)
+            .then((verification) => {
+              if (active && verification?.success) saveVerification({ status: verification.status, at: verification.submittedAt || verification.reviewedAt || null, reviewNote: verification.reviewNote || "" });
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {});
 

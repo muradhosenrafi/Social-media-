@@ -165,7 +165,10 @@ export default function FriendsManager({
       />
     ));
   } else {
-    cards = users.filter((person) => !isFriend(person)).map(renderDirectoryCard);
+    // Pending requests belong only in the Received/Sent tabs, not discovery.
+    cards = users
+      .filter((person) => !isFriend(person) && !incoming(person) && !outgoing(person))
+      .map(renderDirectoryCard);
   }
 
   return (
