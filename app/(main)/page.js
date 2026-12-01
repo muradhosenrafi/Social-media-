@@ -2,7 +2,7 @@ import FeedPosts from "@/components/feed/FeedPosts";
 import PostComposer from "@/components/feed/PostComposer";
 import StoriesRow from "@/components/feed/StoriesRow";
 import ListingPostLink from "@/components/feed/ListingPostLink";
-import { currentUser, stories } from "@/lib/mock-data";
+import { currentUser } from "@/lib/mock-data";
 import { fetchCurrentProfile } from "@/lib/backend-directory";
 import { fetchUserPosts } from "@/lib/backend-directory";
 
@@ -17,7 +17,7 @@ export default async function HomePage() {
       <div className="space-y-6">
         <PostComposer user={currentUser} initialProfile={currentProfile} />
         <ListingPostLink />
-        <StoriesRow stories={stories} />
+        <StoriesRow />
         <FeedPosts initialPosts={initialPosts} />
       </div>
     </main>

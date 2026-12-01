@@ -11,8 +11,12 @@ export async function proxyPostRequest(request, path = [], apiResource = "posts"
     const query = new URL(request.url).search;
     const options = { method: request.method, headers: { Cookie: `dateNexa_session=${token}` }, cache: "no-store" };
     if (["POST", "PATCH", "PUT"].includes(request.method)) {
-      options.headers["Content-Type"] = "application/json";
-      options.body = JSON.stringify(await request.json());
+      if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+        options.body = await request.formData();
+      } else {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(await request.json());
+      }
     }
     const upstream = await fetch(`${API_URL}/api/${apiResource}${suffix ? `/${suffix}` : ""}${query}`, options);
     const data = await upstream.json().catch(() => ({ success: false, message: "Could not update posts." }));

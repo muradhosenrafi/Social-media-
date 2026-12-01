@@ -1,6 +1,7 @@
 import "./globals.css";
 import Script from "next/script";
 import ReduxProvider from "@/components/providers/ReduxProvider";
+import RouteAnnouncerNoTranslate from "@/components/providers/RouteAnnouncerNoTranslate";
 
 export const metadata = {
   title: "DateNexa",
@@ -17,7 +18,7 @@ export default function RootLayout({ children }) {
           {themeScript}
         </Script>
       </head>
-      <body className="font-sans"><ReduxProvider>{children}</ReduxProvider></body>
+      <body className="font-sans"><RouteAnnouncerNoTranslate /><ReduxProvider>{children}</ReduxProvider></body>
     </html>
   );
 }
