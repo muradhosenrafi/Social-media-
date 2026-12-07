@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { ChevronDownIcon, MegaphoneIcon } from "@/components/ui/Icons";
+import { DatingSidebar } from "@/features/dating";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { currentUser } from "@/lib/mock-data";
 import { useFriendCounts } from "@/lib/useFriendCounts";
@@ -16,6 +17,19 @@ export default function LeftSidebar({ initialProfile }) {
   const pathname = usePathname();
   const [more, setMore] = useState(false);
   const friendCounts = useFriendCounts();
+
+  if (pathname.startsWith("/dating")) {
+    return (
+      <aside aria-label="ডেটিং সাইডবার" className="flex min-h-[calc(100vh-6rem)] flex-col gap-5">
+        <ProfileSummary user={currentUser} initialProfile={initialProfile} />
+        <hr className="border-ink/10" />
+        <Suspense fallback={null}>
+          <DatingSidebar initialProfile={initialProfile} />
+        </Suspense>
+      </aside>
+    );
+  }
+
   // প্রোফাইল পেজে আলাদা সাইডবার (নাম + ব্যালেন্স + Content / Engagement)
   if (pathname.startsWith("/profile")) {
     const linkCls =

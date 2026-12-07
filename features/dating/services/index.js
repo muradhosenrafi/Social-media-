@@ -1,0 +1,1 @@
+export { datingApi } from "./datingApi";

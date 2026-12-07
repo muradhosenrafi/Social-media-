@@ -72,3 +72,11 @@ body {
 :root[data-theme="dark"] .logo-light {
   display: none;
 }
+
+/* ডেটিং ড্যাশবোর্ডের নরম ওয়ার্ম-গ্রে ব্যাকগ্রাউন্ড ও ডার্ক মোড সাপোর্ট */
+.dating-shell {
+  background-color: #f4f2ef;
+}
+:root[data-theme="dark"] .dating-shell {
+  background-color: #21073b;
+}
