@@ -16,7 +16,8 @@ export async function proxyFriendRequest(request, path = []) {
     };
     if (["POST", "PATCH", "PUT"].includes(request.method)) {
       options.headers["Content-Type"] = "application/json";
-      options.body = JSON.stringify(await request.json());
+      const body = await request.text();
+      options.body = body.trim() ? body : "{}";
     }
     const upstream = await fetch(`${API_URL}/api/friends${suffix ? `/${suffix}` : ""}${query}`, options);
     const data = await upstream.json().catch(() => ({ success: false, message: "Could not update friend data." }));

@@ -101,6 +101,7 @@ export default function RegisterForm() {
     year: "",
     contact: "",
     password: "",
+    accountType: "client",
   });
   const [errors, setErrors] = useState({});
   const [usernameSuggestions, setUsernameSuggestions] = useState([]);
@@ -236,6 +237,7 @@ export default function RegisterForm() {
         dob,
         [contactMethod]: contactValue,
         password: form.password,
+        accountType: form.accountType,
       };
       const sendRegistration = async (locationData = {}) => {
         const response = await fetch(`${API_URL}/api/auth/register`, {
@@ -328,7 +330,7 @@ export default function RegisterForm() {
         gender: profile.gender,
       });
       resetVerification();
-      router.push(`/profile/${encodeURIComponent(profile.username)}`);
+      router.push("/dashboard");
     };
 
     return (
@@ -358,6 +360,19 @@ export default function RegisterForm() {
       <p className="mt-2 text-center text-[17px] text-[#5b5078]">Join DateNexa and start your journey</p>
 
       <div className="mt-10 space-y-4">
+        <fieldset>
+          <legend className={label}>I want to join as</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {[["client", "Client", "Find people and book services."], ["partner", "Partner", "Offer services and receive bookings."]].map(([value, title, description]) => (
+              <label key={value} className={`cursor-pointer rounded-2xl border p-3 transition ${form.accountType === value ? "border-[#e91e63] bg-[#fff0f6] ring-2 ring-[#ffd3e6]" : "border-[#e6dff0] bg-white hover:border-[#f3b2cd]"}`}>
+                <input className="sr-only" type="radio" name="accountType" value={value} checked={form.accountType === value} onChange={set("accountType")} />
+                <span className="block font-semibold text-[#1b1035]">{title}</span>
+                <span className="mt-1 block text-xs leading-4 text-[#6b5b95]">{description}</span>
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-[#6b5b95]">Both account types can use the Dating section. Partner profiles need Admin approval before appearing in search.</p>
+        </fieldset>
         <div>
           <label className={field}>
             <UserIcon className="h-6 w-6 shrink-0" />

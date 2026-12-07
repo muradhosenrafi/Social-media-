@@ -118,11 +118,15 @@ export default function ProfileHeader({ profile, isOwner }) {
     try {
       const accepting = friendStatus.status === "incoming";
       const cancelling = friendStatus.status === "outgoing";
+      const method = accepting ? "PATCH" : cancelling ? "DELETE" : "POST";
       const response = await fetch(accepting || cancelling
         ? `/api/friends/requests/${encodeURIComponent(friendStatus.requestId)}`
         : `/api/friends/requests/${encodeURIComponent(profile.id)}`, {
-        method: accepting ? "PATCH" : cancelling ? "DELETE" : "POST",
-        ...(accepting ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "accept" }) } : {}),
+        method,
+        ...(method === "POST" || method === "PATCH" ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(accepting ? { action: "accept" } : {}),
+        } : {}),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Could not update friend request.");
@@ -191,46 +195,15 @@ export default function ProfileHeader({ profile, isOwner }) {
     try {
       const compressed = await compressPhoto(file);
       if (compressed.size > 10 * 1024 * 1024) throw new Error(t("profile.photoSizeError"));
-      const signatureResponse = await fetch("/api/personal-profile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photoType: kind }),
-      });
-      const signatureData = await signatureResponse.json().catch(() => ({}));
-      if (!signatureResponse.ok || !signatureData.success) throw new Error(signatureData.message || t("profile.photoUploadError"));
-
       const uploadBody = new FormData();
       uploadBody.append("file", compressed);
-      uploadBody.append("api_key", signatureData.apiKey);
-      uploadBody.append("timestamp", String(signatureData.timestamp));
-      uploadBody.append("public_id", signatureData.publicId);
-      uploadBody.append("overwrite", String(signatureData.overwrite));
-      uploadBody.append("signature", signatureData.signature);
-      const uploadResponse = await fetch(`https://api.cloudinary.com/v1_1/${signatureData.cloudName}/image/upload`, {
+      if (kind === "cover") uploadBody.append("position", JSON.stringify(position));
+      const uploadResponse = await fetch(`/api/personal-profile/${kind}`, {
         method: "POST",
         body: uploadBody,
       });
-      const uploaded = await uploadResponse.json().catch(() => ({}));
-      if (!uploadResponse.ok || !uploaded.secure_url) throw new Error(uploaded.error?.message || t("profile.photoUploadError"));
-
-      const media = {
-        secureUrl: uploaded.secure_url,
-        publicId: uploaded.public_id,
-        resourceType: uploaded.resource_type,
-        format: uploaded.format,
-        bytes: uploaded.bytes,
-        width: uploaded.width,
-        height: uploaded.height,
-        version: uploaded.version,
-        signature: uploaded.signature,
-      };
-      const saveResponse = await fetch(`/api/personal-profile/${kind}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ media, ...(kind === "cover" ? { position } : {}) }),
-      });
-      const saved = await saveResponse.json().catch(() => ({}));
-      if (!saveResponse.ok || !saved.success) throw new Error(saved.message || t("profile.photoUploadError"));
+      const saved = await uploadResponse.json().catch(() => ({}));
+      if (!uploadResponse.ok || !saved.success || !saved.photo?.secureUrl) throw new Error(saved.message || t("profile.photoUploadError"));
 
       if (kind === "profile") {
         setAvatar(saved.photo.secureUrl);
@@ -395,6 +368,7 @@ export default function ProfileHeader({ profile, isOwner }) {
   return (
     <header>
       <div className="relative">
+        {isOwner && <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("profile.editCover")} onChange={uploadImage("cover")} />}
         <div
           ref={coverFrame}
           className={`relative aspect-[3/1] min-h-28 w-full overflow-hidden rounded-b-2xl bg-muted ${repositioningCover ? "cursor-grab touch-none" : ""}`}
@@ -418,11 +392,43 @@ export default function ProfileHeader({ profile, isOwner }) {
             />
           )}
         </div>
+        {isOwner && (
+          <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2">
+            {repositioningCover ? (
+              <>
+                <button type="button" onClick={saveCoverPosition} disabled={photoBusy === "cover-position"} className="rounded-lg bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow disabled:opacity-60">
+                  {photoBusy === "cover-position" ? t("settings.saving") : t("profile.savePosition")}
+                </button>
+                <button type="button" onClick={() => { setCoverPosition(savedCoverPosition); setRepositioningCover(false); }} className="rounded-lg bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow">
+                  {t("profile.cancelPosition")}
+                </button>
+              </>
+            ) : !hasCoverPhoto ? (
+              <button type="button" onClick={() => coverInput.current?.click()} disabled={Boolean(photoBusy)} className="rounded-lg bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow hover:bg-white disabled:opacity-60">
+                {photoBusy === "cover" ? t("settings.saving") : t("profile.addCover")}
+              </button>
+            ) : (
+              <div className="relative">
+                <button type="button" onClick={() => setCoverMenuOpen((open) => !open)} aria-expanded={coverMenuOpen} aria-label={t("profile.coverOptions")} disabled={Boolean(photoBusy)} className="rounded-lg bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow hover:bg-white disabled:opacity-60">
+                  {photoBusy === "cover" ? t("settings.saving") : t("profile.coverOptions")}
+                </button>
+                {coverMenuOpen && <div className="absolute right-0 top-full mt-2 grid min-w-44 gap-1 rounded-xl bg-surface p-1.5 text-ink shadow-xl ring-1 ring-black/10">
+                  <button type="button" onClick={() => { setCoverMenuOpen(false); coverInput.current?.click(); }} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-muted">{t("profile.editCover")}</button>
+                  <button type="button" onClick={() => { setCoverMenuOpen(false); setRepositioningCover(true); }} className="rounded-lg px-3 py-2 text-left text-xs font-semibold hover:bg-muted">{t("profile.repositionCover")}</button>
+                  <button type="button" onClick={() => removePhoto("cover")} className="rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-700 hover:bg-red-50">{t("profile.removePhoto")}</button>
+                </div>}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="-mt-12 flex flex-col items-center px-4">
         <div className="relative">
+          {isOwner && <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("profile.editPhoto")} onChange={uploadImage("profile")} />}
           <Avatar size={96} tone="soft" src={avatar?.includes("/image/upload/") ? avatar.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_256,c_limit/") : avatar} name={[personalInfo.first, personalInfo.last].filter(Boolean).join(" ") || profile.name} className="ring-4 ring-surface" />
+          {isOwner && <button type="button" onClick={() => avatarInput.current?.click()} disabled={Boolean(photoBusy)} aria-label={t("profile.editPhoto")} title={t("profile.editPhoto")} className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-surface bg-maroon-700 text-white shadow hover:bg-maroon-900 disabled:opacity-60"><ImageIcon className="h-4 w-4" /></button>}
+          {isOwner && hasProfilePhoto && <button type="button" onClick={() => removePhoto("profile")} disabled={Boolean(photoBusy)} aria-label={t("profile.removePhoto")} title={t("profile.removePhoto")} className="absolute left-0 top-0 grid h-7 w-7 place-items-center rounded-full border-2 border-surface bg-surface text-red-700 shadow hover:bg-red-50 disabled:opacity-60">×</button>}
         </div>
 
         {uploadError && <p role="alert" className="mt-2 text-center text-sm text-red-600">{uploadError}</p>}
