@@ -45,6 +45,8 @@ export default function BookingDashboard() {
   });
   const [services, setServices] = useState([]);
   const [selectedBookingForTopUp, setSelectedBookingForTopUp] = useState(null);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [activeTab, setActiveTab] = useState("payment");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -56,6 +58,7 @@ export default function BookingDashboard() {
       const session = await api("/api/auth/me");
       const kind = session.user?.accountType || "client";
       setAccountType(kind);
+      setWalletBalance(session.user?.walletBalance ?? session.user?.balance ?? 0);
       if (kind === "partner") {
         const [partner, history] = await Promise.all([
           api("/api/partners/me"),
@@ -213,37 +216,174 @@ export default function BookingDashboard() {
         <p>Loading your dashboard…</p>
       </main>
     );
+  const isPartner = accountType === "partner";
+  const sidebarItems = isPartner
+    ? [
+        { id: "request", label: "Client request" },
+        { id: "all", label: "All client" },
+        { id: "confirm", label: "Confirm request" },
+        { id: "payment", label: "Payment" },
+      ]
+    : [
+        { id: "request", label: "Partner request" },
+        { id: "all", label: "All partner" },
+        { id: "confirm", label: "Confirm request" },
+        { id: "payment", label: "Payment" },
+      ];
+
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
-      <header>
-        <p className="text-sm font-semibold uppercase tracking-wider text-pink-600">
-          DateNexa
-        </p>
-        <h1 className="text-3xl font-bold text-[#1b1035]">
-          {accountType === "partner" ? "Partner dashboard" : "Client dashboard"}
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          {accountType === "partner"
-            ? "Manage your services and booking requests."
-            : "Discover approved partners and manage booking requests."}
-        </p>
-      </header>
-      {error && (
-        <p
-          className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
-          role="alert"
-        >
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p
-          className="rounded-xl bg-green-50 p-4 text-sm text-green-700"
-          role="status"
-        >
-          {notice}
-        </p>
-      )}
+    <main className="mx-auto w-full max-w-6xl px-4 py-6">
+      <div className="grid gap-6 md:grid-cols-[240px_1fr]">
+        {/* Glossy Sidebar */}
+        <aside className="flex flex-col justify-between rounded-3xl border border-white/15 bg-gradient-to-b from-[#2b123f]/90 via-[#1d0b2c]/95 to-[#140720]/95 p-5 text-white shadow-[0_20px_50px_rgba(15,5,30,0.55)] backdrop-blur-xl">
+          <div className="space-y-6">
+            <div className="border-b border-white/10 pb-4">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-pink-400">
+                DateNexa
+              </p>
+              <h1 className="mt-1 text-lg font-bold tracking-tight text-white">
+                {isPartner ? "Partner dashboard" : "Client dashboard"}
+              </h1>
+            </div>
+            <nav className="space-y-2" aria-label="Dashboard sections">
+              {sidebarItems.map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full rounded-2xl px-4 py-3 text-left text-sm font-medium transition-all duration-200 ${
+                      active
+                        ? "border border-pink-400/40 bg-gradient-to-r from-pink-500/30 via-fuchsia-500/20 to-purple-500/25 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.25),0_8px_20px_rgba(236,72,153,0.25)]"
+                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+          <p className="mt-8 text-xs text-white/45">
+            {isPartner
+              ? "Manage your services and client payouts."
+              : "Discover partners and manage your bookings."}
+          </p>
+        </aside>
+
+        {/* Main Content */}
+        <div className="space-y-6 rounded-3xl border border-white/15 bg-gradient-to-br from-[#231036]/85 via-[#180a26]/90 to-[#11061c]/95 p-6 text-white shadow-[0_24px_60px_rgba(10,4,22,0.5)] backdrop-blur-xl">
+          {/* Glossy Total Balance Card */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/20 bg-gradient-to-r from-white/15 via-white/10 to-pink-500/15 px-6 py-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur-md">
+            <span className="text-sm font-medium uppercase tracking-wider text-white/75">
+              Total balance
+            </span>
+            <span className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">
+              {money(walletBalance)}
+            </span>
+          </div>
+
+          {error && (
+            <p
+              className="rounded-2xl border border-red-400/30 bg-red-500/15 p-4 text-sm text-red-200 backdrop-blur-md"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p
+              className="rounded-2xl border border-emerald-400/30 bg-emerald-500/15 p-4 text-sm text-emerald-200 backdrop-blur-md"
+              role="status"
+            >
+              {notice}
+            </p>
+          )}
+
+          {activeTab === "payment" && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-semibold text-white/90">
+                  {isPartner ? "Client payments" : "Partner payments"}
+                </h2>
+                <span className="text-xs text-white/50">
+                  {bookings.length} {bookings.length === 1 ? "item" : "items"}
+                </span>
+              </div>
+              {bookings.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-sm text-white/60">
+                  No payment records yet.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {bookings.map((booking) => {
+                    const personName = isPartner
+                      ? booking.client?.name || booking.clientName || "Client"
+                      : booking.partner?.name || booking.partnerName || "Partner";
+                    const amountText = money(booking.amountPaisa ?? booking.pricePaisa ?? booking.amount ?? 0);
+
+                    let statusLabel = "pending";
+                    let buttonStyle =
+                      "border-emerald-300/40 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_16px_rgba(16,185,129,0.35)]";
+
+                    if (isPartner) {
+                      const isHold =
+                        booking.status === "hold" ||
+                        booking.status === "on_hold" ||
+                        booking.paymentStatus === "hold";
+                      if (isHold) {
+                        statusLabel = "hold";
+                        buttonStyle =
+                          "border-white/15 bg-white/15 text-white/60 shadow-none cursor-default";
+                      } else {
+                        statusLabel = "pending";
+                        buttonStyle =
+                          "border-red-300/40 bg-gradient-to-b from-red-500 to-rose-600 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_6px_16px_rgba(239,68,68,0.35)]";
+                      }
+                    } else {
+                      const isConfirm =
+                        booking.status === "accepted_waiting_payment" ||
+                        booking.status === "confirmed";
+                      statusLabel = isConfirm ? "confirm" : "pending";
+                    }
+
+                    return (
+                      <div
+                        key={booking.id || booking._id}
+                        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/15 bg-gradient-to-r from-white/10 via-white/5 to-white/10 px-5 py-3.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_8px_24px_rgba(0,0,0,0.2)] backdrop-blur-md transition hover:border-pink-400/35 hover:bg-white/15"
+                      >
+                        <div className="flex items-center gap-3.5">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-gradient-to-br from-pink-500/40 to-purple-600/40 text-sm font-bold text-white shadow-inner">
+                            {personName.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <p className="text-sm font-semibold text-white">
+                              {personName}
+                            </p>
+                            <p className="text-xs text-white/65">
+                              amount : {amountText}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!isPartner && statusLabel === "confirm") {
+                              setSelectedBookingForTopUp(booking);
+                            }
+                          }}
+                          className={`min-w-[104px] rounded-full border px-5 py-1.5 text-xs font-semibold capitalize transition ${buttonStyle}`}
+                        >
+                          {statusLabel}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
       {accountType === "client" ? (
         <section className="space-y-4">
           <h2 className="text-xl font-semibold">Approved partners</h2>
@@ -511,6 +651,8 @@ export default function BookingDashboard() {
           }}
         />
       )}
+        </div>
+      </div>
     </main>
   );
 }

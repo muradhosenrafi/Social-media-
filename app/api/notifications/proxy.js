@@ -10,8 +10,11 @@ export async function proxyNotificationRequest(request, path = []) {
     const suffix = path.map((part) => encodeURIComponent(part)).join("/");
     const options = { method: request.method, headers: { Cookie: `dateNexa_session=${token}` }, cache: "no-store" };
     if (["POST", "PATCH", "PUT"].includes(request.method)) {
-      options.headers["Content-Type"] = "application/json";
-      options.body = JSON.stringify(await request.json());
+      const rawBody = await request.text();
+      if (rawBody) {
+        options.headers["Content-Type"] = "application/json";
+        options.body = rawBody;
+      }
     }
     const upstream = await fetch(`${API_URL}/api/notifications${suffix ? `/${suffix}` : ""}`, options);
     const data = await upstream.json().catch(() => ({ success: false, message: "Could not update notifications." }));
