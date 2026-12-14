@@ -88,7 +88,12 @@ export default function DatingDashboardContainer({ initialProfile = null }) {
       )}
 
       {activeTab === "pay" ? (
-        <PaymentContainer role={role} />
+        <PaymentContainer
+          role={role}
+          currentUserId={initialProfile?.id || initialProfile?._id || initialProfile?.userId || ""}
+          currentUserName={initialProfile?.name || ""}
+          balance={initialProfile?.walletBalance ?? initialProfile?.balance ?? 0}
+        />
       ) : activeTab === "req" ? (
         <RequestsContainer
           pendingCount={pendingCount}

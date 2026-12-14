@@ -42,7 +42,7 @@ function formatLocation(location) {
   return [division && `${division} Division`, area].filter(Boolean).join(", ");
 }
 
-export default function ProfileTabs({ profile, isOwner = false }) {
+export default function ProfileTabs({ profile, isOwner = false, currentUserId = "" }) {
   const { t } = useLanguage();
   const fallback = useMemo(() => personalInfoFallback(profile), [profile]);
   const [active, setActive] = useState("about");
@@ -352,7 +352,7 @@ export default function ProfileTabs({ profile, isOwner = false }) {
             ))}
           </ul>
         ) : active === "friends" ? (
-          <ProfileFriendsTab username={profile.username} />
+          <ProfileFriendsTab username={profile.username} currentUserId={currentUserId} />
         ) : (
           <EmptyState messageKey="profile.empty" />
         )}
