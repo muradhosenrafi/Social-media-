@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { MailIcon } from "./Icons";
 
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
 const LENGTH = 6;
 const RESEND_SECONDS = 60;
 const OTP_VALID_SECONDS = 5 * 60;
@@ -85,7 +84,7 @@ export default function OtpPanel({ contact, channel = "email", onBack, onVerifie
       if (!res.ok) throw new Error(data.message || "That code is incorrect or expired. Try again.");
       onVerified?.(data.user);
     } catch (err) {
-      setError(err.message || `Could not connect to the DateNexa backend at ${API_URL}. Check that it is running.`);
+      setError(err.message || "Could not connect to the DateNexa backend. Check that the backend and database are running.");
     } finally {
       setLoading(false);
     }
@@ -96,7 +95,7 @@ export default function OtpPanel({ contact, channel = "email", onBack, onVerifie
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`${API_URL}/api/auth/resend-otp`, {
+      const res = await fetch("/api/auth/resend-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [channel]: channel === "email" ? contact.toLowerCase() : contact.replace(/[\s()-]/g, "") }),
@@ -108,7 +107,7 @@ export default function OtpPanel({ contact, channel = "email", onBack, onVerifie
       setExpiresInSeconds(OTP_VALID_SECONDS);
       refs.current[0]?.focus();
     } catch (err) {
-      setError(err.message || `Could not connect to the DateNexa backend at ${API_URL}. Check that it is running.`);
+      setError(err.message || "Could not connect to the DateNexa backend. Check that the backend and database are running.");
     } finally {
       setLoading(false);
     }
@@ -165,17 +164,17 @@ export default function OtpPanel({ contact, channel = "email", onBack, onVerifie
       </button>
 
       <p className="mt-6 text-[#5b5078]">
-        {expiresInSeconds > 0 ? <>Code expires in {expiresMm}:{expiresSs}. </> : <>Code expired. Go back and submit registration again. </>}
-        {expiresInSeconds > 0 && seconds > 0 ? (
+        {expiresInSeconds > 0 ? <>Code expires in {expiresMm}:{expiresSs}. </> : <>Code expired. </>}
+        {seconds > 0 ? (
           <>Resend in {mm}:{ss}</>
-        ) : expiresInSeconds > 0 ? (
+        ) : (
           <>
             Didn&apos;t get the code?{" "}
             <button type="button" disabled={loading} onClick={handleResend} className="font-semibold text-[#e91e63] hover:underline disabled:opacity-60">
               Resend
             </button>
           </>
-        ) : null}
+        )}
       </p>
 
       <button type="button" onClick={onBack} className="mt-3 text-sm text-[#6b5b95] hover:underline">

@@ -68,6 +68,8 @@ export default function PaymentPanel() {
   }, [accountType, method]);
 
   const amount = (paisa) => (Number(paisa || 0) / 100).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pendingWithdrawalPaisa = withdrawals.filter((item) => ["PENDING", "APPROVED"].includes(item.status)).reduce((total, item) => total + Number(item.amountPaisa || 0), 0);
+  const otherHeldPaisa = Math.max(0, Number(wallet?.heldPaisa || 0) - pendingWithdrawalPaisa);
   const copy = async (value) => {
     try { await navigator.clipboard.writeText(value); setCopied(true); }
     catch { setInstructionsError("Could not copy automatically. Select the account details and copy them."); }
@@ -110,7 +112,7 @@ export default function PaymentPanel() {
   return <div className="space-y-6">
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
-    {accountType && <section className="flex items-center gap-4 rounded-2xl bg-maroon-900 p-6 text-white"><CoinIcon className="h-10 w-10 shrink-0" /><div><p className="text-xs text-white/70">{t("pay.balance")}{accountType === "partner" ? " available to withdraw" : ""}</p><p className="text-3xl font-bold">{loading ? "…" : `${amount(wallet?.availablePaisa)} ৳`}</p>{accountType === "partner" && Number(wallet?.heldPaisa) > 0 && <p className="mt-1 text-xs text-white/70">Held for pending withdrawals: {amount(wallet.heldPaisa)} ৳</p>}</div></section>}
+    {accountType && <section className="grid gap-3 sm:grid-cols-3"><div className="flex items-center gap-4 rounded-2xl bg-maroon-900 p-5 text-white"><CoinIcon className="h-9 w-9 shrink-0" /><div><p className="text-xs text-white/70">Available to {accountType === "partner" ? "withdraw" : "use"}</p><p className="text-2xl font-bold">{loading ? "…" : `${amount(wallet?.availablePaisa)} ৳`}</p></div></div><div className="rounded-2xl bg-amber-100 p-5 text-amber-950"><p className="text-xs font-semibold">Held outside withdrawal requests</p><p className="mt-1 text-2xl font-bold">{loading ? "…" : `${amount(otherHeldPaisa)} ৳`}</p><p className="mt-1 text-xs">Unavailable until its payment is completed or reviewed</p></div>{accountType === "partner" && <div className="rounded-2xl bg-pink-100 p-5 text-pink-950"><p className="text-xs font-semibold">Withdrawal awaiting payout</p><p className="mt-1 text-2xl font-bold">{loading ? "…" : `${amount(pendingWithdrawalPaisa)} ৳`}</p><p className="mt-1 text-xs">Admin sends manually and records the transfer</p></div>}</section>}
     {!!accountType && <section className="space-y-4 rounded-2xl border border-ink/10 bg-surface p-5">
       <div><h2 className="text-lg font-bold">Payment methods</h2><p className="mt-1 text-sm text-ink/70">{accountType === "client" ? "Add money to your wallet with bKash, Nagad, or bank transfer. Admin verifies each transfer." : "Choose how you want to receive a manual withdrawal from your available wallet balance."}</p></div>
       <div className="grid gap-3 sm:grid-cols-3">{METHODS.map((item) => <button key={item.id} type="button" aria-pressed={method === item.id} onClick={() => setMethod(item.id)} className={`rounded-xl border p-4 text-left font-semibold transition ${method === item.id ? "border-pink-500 bg-pink-50 text-pink-800 ring-2 ring-pink-100" : "border-ink/10 bg-white text-ink"}`}>{item.label}</button>)}</div>

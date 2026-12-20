@@ -107,9 +107,9 @@ export default function ListingPostForm() {
               {media.map(({ file, url }) => (
                 <div key={url} className="relative overflow-hidden rounded-xl border border-ink/10 bg-muted">
                   {file.type.startsWith("video/") ? (
-                    <video src={url} controls className="aspect-video w-full object-cover" />
+                    <video src={url} controls playsInline className="aspect-[4/3] w-full bg-black object-contain" />
                   ) : (
-                    <img src={url} alt={file.name} className="aspect-video w-full object-cover" />
+                    <img src={url} alt={file.name} className="aspect-[4/3] w-full object-contain" />
                   )}
                   <p className="truncate px-2 py-1 text-xs">{file.name}</p>
                   <button

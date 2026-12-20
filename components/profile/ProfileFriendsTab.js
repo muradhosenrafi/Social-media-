@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/ui/Avatar";
 
-export default function ProfileFriendsTab({ username }) {
+export default function ProfileFriendsTab({ username, currentUserId = "" }) {
   const [friends, setFriends] = useState([]);
   const [friendCount, setFriendCount] = useState(0);
   const [cursor, setCursor] = useState(null);
@@ -67,7 +67,11 @@ export default function ProfileFriendsTab({ username }) {
                 <Avatar size={56} tone="soft" src={person.avatar} name={person.name} />
               </Link>
               <Link href={`/profile/${encodeURIComponent(person.username)}`} className="min-w-0 flex-1 truncate text-sm font-bold text-ink hover:underline">{person.name}</Link>
-              {person.status === "none" && <button type="button" disabled={!!busy} onClick={() => act(person)} className="rounded-lg bg-maroon-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === person.id ? "…" : "Add friend"}</button>}
+              {currentUserId && String(person.id) === String(currentUserId) ? (
+                <span className="text-xs font-medium text-ink/55">You</span>
+              ) : (
+                person.status === "none" && <button type="button" disabled={!!busy} onClick={() => act(person)} className="rounded-lg bg-maroon-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === person.id ? "…" : "Add friend"}</button>
+              )}
               {person.status === "incoming" && <button type="button" disabled={!!busy} onClick={() => act(person)} className="rounded-lg bg-maroon-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === person.id ? "…" : "Accept"}</button>}
               {person.status === "outgoing" && <span className="text-xs font-medium text-ink/55">Requested</span>}
               {person.status === "friend" && <span className="text-xs font-medium text-ink/55">Friends</span>}

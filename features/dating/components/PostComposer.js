@@ -159,9 +159,9 @@ export default function PostComposer({ avatar, name, onPublish }) {
           )}
 
           {file && previewUrl && (
-            <div className="relative inline-block overflow-hidden rounded-xl border border-ink/10 bg-muted">
+            <div className="relative aspect-[4/3] w-full max-w-sm overflow-hidden rounded-xl border border-ink/10 bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={previewUrl} alt="ছবির প্রিভিউ" className="max-h-44 object-contain" />
+              <img src={previewUrl} alt="ছবির প্রিভিউ" className="h-full w-full object-contain" />
               <button
                 type="button"
                 aria-label="ছবি সরান"

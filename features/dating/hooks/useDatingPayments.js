@@ -41,5 +41,5 @@ export function useDatingPayments() {
     setLoadingMore(false);
   };
 
-  return { payments, hasMore, loading, loadingMore, error, loadMore };
+  return { payments, hasMore, loading, loadingMore, error, loadMore, refresh: () => fetchPage(1, false) };
 }

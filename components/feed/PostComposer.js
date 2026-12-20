@@ -238,9 +238,11 @@ export default function PostComposer({ user, initialProfile }) {
 
               {file && (
                 <div className="mx-5 mb-4 overflow-hidden rounded-xl border border-ink/10 bg-muted">
-                  {file.type.startsWith("video/")
-                    ? <video src={previewUrl} controls className="max-h-64 w-full bg-black object-contain" />
-                    : <img src={previewUrl} alt="Post preview" className="max-h-64 w-full object-contain" />}
+                  <div className={`aspect-[4/3] w-full ${file.type.startsWith("video/") ? "bg-black" : "bg-muted"}`}>
+                    {file.type.startsWith("video/")
+                      ? <video src={previewUrl} controls playsInline className="h-full w-full object-contain" />
+                      : <img src={previewUrl} alt="Post preview" className="h-full w-full object-contain" />}
+                  </div>
                   <div className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                     <span className="truncate">{file.name}</span>
                     <button type="button" onClick={() => setFile(null)} className="font-semibold text-red-700">Remove</button>

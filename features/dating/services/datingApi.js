@@ -136,4 +136,50 @@ export const datingApi = {
       "পেমেন্ট হিস্ট্রি লোড করা যায়নি।",
     );
   },
+
+  confirmPayment(requestId, idempotencyKey) {
+    return requestJson("/api/dating/payments/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ requestId, idempotencyKey }),
+    }, "পেমেন্ট করা যায়নি।");
+  },
+
+  confirmCompletion(paymentId, idempotencyKey) {
+    return requestJson(`/api/dating/payments/${encodeURIComponent(paymentId)}/confirm-completion`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ idempotencyKey }),
+    }, "কনফার্ম করা যায়নি।");
+  },
+
+  cancelAcceptedRequest(requestId) {
+    return requestJson(`/api/dating/requests/${encodeURIComponent(requestId)}/cancel`, { method: "POST" }, "রিকোয়েস্ট বাতিল করা যায়নি।");
+  },
+
+  reportPaymentIssue(paymentId, idempotencyKey) {
+    return requestJson(`/api/dating/payments/${encodeURIComponent(paymentId)}/dispute`, {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ idempotencyKey }),
+    }, "Issue report করা যায়নি।");
+  },
+
+  requestPaymentRefund(paymentId, reason, idempotencyKey) {
+    return requestJson(`/api/dating/payments/${encodeURIComponent(paymentId)}/refund`, {
+      method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ reason, idempotencyKey }),
+    }, "Refund request জমা দেওয়া যায়নি।");
+  },
+
+  fetchWalletInstructions(method) {
+    return requestJson(`/api/wallet/instructions?method=${encodeURIComponent(method)}`, {}, "Wallet transfer details লোড করা যায়নি।");
+  },
+
+  submitWalletTopUp({ amountPaisa, method, senderNumber, transactionReference }, idempotencyKey) {
+    return requestJson("/api/wallet/topups", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+      body: JSON.stringify({ amountPaisa, method, senderNumber, transactionReference }),
+    }, "Wallet top-up request জমা দেওয়া যায়নি।");
+  },
 };

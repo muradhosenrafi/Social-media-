@@ -11,6 +11,7 @@ import { deletePost, updatePost } from "@/lib/posts-store";
 export default function PostCard({ post }) {
   const { lang, t } = useLanguage();
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [text, setText] = useState(post.text || "");
   const [visibility, setVisibility] = useState(post.visibility || "public");
   const [busy, setBusy] = useState(false);
@@ -101,19 +102,35 @@ export default function PostCard({ post }) {
         </form>
       ) : (
         <>
-          {post.text && <p className="whitespace-pre-wrap px-4 pb-4 text-[15px] leading-relaxed">{post.text}</p>}
+          {post.text && (
+            <div className="px-4 pb-4">
+              <p className={`whitespace-pre-wrap text-[15px] leading-relaxed ${expanded ? "" : "line-clamp-4"}`}>{post.text}</p>
+              {post.text.length > 260 && (
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((value) => !value)}
+                  className="mt-1 text-sm font-semibold text-ink/65 hover:text-maroon-700 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-200"
+                >
+                  {expanded ? (lang === "bn" ? "কম দেখুন" : "See less") : (lang === "bn" ? "আরও দেখুন" : "See more")}
+                </button>
+              )}
+            </div>
+          )}
           {post.collaborator && <p className="px-4 pb-3 text-sm text-ink/65">With {post.collaborator}</p>}
         </>
       )}
 
       {post.media?.resourceType === "image" && (
-        <div className="overflow-hidden bg-muted">
+        <div className="aspect-[4/3] w-full overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt="Post media" loading="lazy" className="max-h-[680px] w-full object-contain" />
+          <img src={imageUrl} alt="Post media" loading="lazy" className="h-full w-full object-contain" />
         </div>
       )}
       {post.media?.resourceType === "video" && (
-        <video src={post.media.secureUrl} controls playsInline preload="metadata" className="max-h-[680px] w-full bg-black" />
+        <div className="aspect-[4/3] w-full overflow-hidden bg-black">
+          <video src={post.media.secureUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
+        </div>
       )}
 
       {error && !editing && <p role="alert" className="px-4 pb-3 text-sm text-red-600">{error}</p>}

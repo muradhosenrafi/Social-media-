@@ -33,7 +33,7 @@ export default async function ProfilePage({ params }) {
   return (
     <div className="space-y-6">
       <ProfileHeader key={`header-${profile.username}`} profile={profile} isOwner={isOwner} />
-      <ProfileTabs key={`tabs-${profile.username}`} profile={profile} isOwner={isOwner} />
+      <ProfileTabs key={`tabs-${profile.username}`} profile={profile} isOwner={isOwner} currentUserId={userId} />
       {isOwner && <ProfileComposer user={profileUser} />}
 
       <ProfilePosts username={profile.username} initialPosts={posts} />
