@@ -42,8 +42,13 @@ export default function ProfileSummary({ user, initialProfile }) {
   useEffect(() => {
     refreshBalance();
     const onVisibilityChange = () => { if (document.visibilityState === "visible") refreshBalance(); };
+    const onWalletUpdated = () => refreshBalance();
     document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("datenexa:wallet-updated", onWalletUpdated);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("datenexa:wallet-updated", onWalletUpdated);
+    };
   }, [refreshBalance]);
 
   const balance = balancePaisa === null ? "—" : (balancePaisa / 100).toLocaleString("en-BD", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

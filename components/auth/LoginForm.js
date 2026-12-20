@@ -8,9 +8,6 @@ import { saveRegisteredProfile } from "@/lib/registered-profile";
 import { EyeIcon, EyeOffIcon, HeartIcon, LockIcon, LogoMark, MailIcon } from "./Icons";
 
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-const PHONE_RE = /^\+?[0-9]{10,15}$/;
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
-
 const field =
   "flex h-[60px] items-center gap-3 rounded-2xl border border-[#e6dff0] bg-white px-4 text-[#6b5b95] transition focus-within:border-[#e91e63] focus-within:ring-4 focus-within:ring-[#ffd3e6]";
 const input =
@@ -24,6 +21,9 @@ export default function LoginForm() {
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [twoFactorEmail, setTwoFactorEmail] = useState("");
+  const [twoFactorMethod, setTwoFactorMethod] = useState("email");
+  const [loginCode, setLoginCode] = useState("");
 
   const set = (k) => (e) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -34,9 +34,8 @@ export default function LoginForm() {
   const validate = () => {
     const er = {};
     const c = form.contact.trim();
-    if (!c) er.contact = "Enter your email or phone number.";
-    else if (!EMAIL_RE.test(c) && !PHONE_RE.test(c.replace(/[\s-]/g, "")))
-      er.contact = "Enter a valid email or phone number.";
+    if (!c) er.contact = "Enter your email address.";
+    else if (!EMAIL_RE.test(c)) er.contact = "Enter a valid email address.";
     if (!form.password) er.password = "Enter your password.";
     return er;
   };
@@ -46,11 +45,6 @@ export default function LoginForm() {
     const er = validate();
     setErrors(er);
     if (Object.keys(er).length) return;
-    if (!EMAIL_RE.test(form.contact.trim())) {
-      setFormError("Phone login is not connected yet. Please log in with your email.");
-      return;
-    }
-
     setLoading(true);
     setFormError("");
     try {
@@ -59,7 +53,7 @@ export default function LoginForm() {
         password: form.password,
       };
       const sendLogin = async (locationData = {}) => {
-        const response = await fetch(`${API_URL}/api/auth/login`, {
+        const response = await fetch("/api/auth/login", {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
@@ -100,6 +94,12 @@ export default function LoginForm() {
 
       if (!res.ok) throw new Error(data.message || "Email or password is incorrect.");
       if (!data.success) throw new Error(data.message || "Email or password is incorrect.");
+      if (data.requiresTwoFactor) {
+        setTwoFactorEmail(data.email || credentials.email);
+        setTwoFactorMethod(data.twoFactorMethod || "email");
+        setLoginCode("");
+        return;
+      }
       if (data.user?.id) {
         localStorage.setItem("dateNexa:userId", data.user.id);
         localStorage.setItem("dateNexa:userName", data.user.username || "");
@@ -121,11 +121,73 @@ export default function LoginForm() {
       }
       router.push("/");
     } catch (error) {
-      setFormError(error.message || `Could not connect to the DateNexa backend at ${API_URL}.`);
+      setFormError(error.message || "Could not connect to the DateNexa backend. Check that the backend and database are running.");
     } finally {
       setLoading(false);
     }
   };
+
+  const verifyLoginCode = async (event) => {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(loginCode)) {
+      setFormError("Enter the 6-digit code sent to your email.");
+      return;
+    }
+    setLoading(true);
+    setFormError("");
+    try {
+      const response = await fetch("/api/auth/verify-login-otp", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: twoFactorEmail, otp: loginCode }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || "Could not verify the login code.");
+      if (data.user?.id) {
+        localStorage.setItem("dateNexa:userId", data.user.id);
+        localStorage.setItem("dateNexa:userName", data.user.username || "");
+        localStorage.setItem("dateNexa:userLocation", JSON.stringify(data.user.location || null));
+        saveRegisteredProfile(data.user);
+        const dob = data.user.dob ? new Date(data.user.dob) : null;
+        const validDob = dob && !Number.isNaN(dob.getTime());
+        savePersonalInfo({
+          first: data.user.firstName || "",
+          last: data.user.lastName || "",
+          day: validDob ? String(dob.getUTCDate()) : "",
+          month: validDob ? String(dob.getUTCMonth() + 1) : "",
+          year: validDob ? String(dob.getUTCFullYear()) : "",
+          gender: data.user.gender || "",
+        });
+      }
+      router.push("/");
+    } catch (error) {
+      setFormError(error.message || "Could not verify the login code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (twoFactorEmail) {
+    return (
+      <form onSubmit={verifyLoginCode} className="mx-auto w-full max-w-md" noValidate>
+        <div className="mb-6 flex items-center justify-center gap-2 md:hidden"><LogoMark className="h-8 w-9" /><span className="text-2xl font-bold text-[#1b1035]">Date<span className="text-[#e91e63]">Flow</span></span></div>
+        <h2 className="text-center text-3xl font-bold tracking-tight text-[#1b1035]">Verify it&apos;s you</h2>
+        <p className="mt-3 text-center text-[#5b5078]">
+          {twoFactorMethod === "authenticator"
+            ? "Enter the current 6-digit code from your authenticator app."
+            : <>Enter the 6-digit login code sent to <strong>{twoFactorEmail}</strong>.</>}
+        </p>
+        <label htmlFor="login-code" className={`${label} mt-8`}>
+          {twoFactorMethod === "authenticator" ? "Authenticator code" : "Email security code"}
+        </label>
+        <input id="login-code" value={loginCode} onChange={(event) => { setLoginCode(event.target.value.replace(/\D/g, "").slice(0, 6)); setFormError(""); }} inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="h-[60px] w-full rounded-2xl border border-[#e6dff0] bg-white px-4 text-center text-2xl tracking-[0.4em] text-[#1b1035] outline-none focus:border-[#e91e63] focus:ring-4 focus:ring-[#ffd3e6]" />
+        {formError && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">{formError}</p>}
+        <button type="submit" disabled={loading} className="mt-6 h-[60px] w-full rounded-full bg-linear-to-r from-[#f0508a] to-[#d4206a] text-xl font-semibold text-white disabled:opacity-60">{loading ? "Verifying…" : "Verify and login"}</button>
+        <button type="button" onClick={() => { setTwoFactorEmail(""); setTwoFactorMethod("email"); setLoginCode(""); setFormError(""); }} className="mt-4 w-full text-sm font-semibold text-[#e91e63] hover:underline">Back to login</button>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto w-full max-w-md" noValidate>
@@ -145,14 +207,15 @@ export default function LoginForm() {
 
       <div className="mt-10">
         <label htmlFor="contact" className={label}>
-          Email or Number
+          Email address
         </label>
         <div className={field}>
           <MailIcon className="h-6 w-6 shrink-0" />
           <input
             id="contact"
             className={input}
-            placeholder="Enter your email or phone number"
+            type="email"
+            placeholder="Enter your email address"
             autoComplete="username"
             value={form.contact}
             onChange={set("contact")}

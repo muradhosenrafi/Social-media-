@@ -8,7 +8,7 @@ export const metadata = {
   description: "DateNexa",
 };
 
-const themeScript = `try{if(localStorage.getItem("theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("theme");var d=t==="dark"||(!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}`;
 
 export default function RootLayout({ children }) {
   return (

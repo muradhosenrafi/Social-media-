@@ -45,7 +45,10 @@ export default function BookingDashboard() {
   });
   const [services, setServices] = useState([]);
   const [selectedBookingForTopUp, setSelectedBookingForTopUp] = useState(null);
+  const [selectedBookingForPayment, setSelectedBookingForPayment] = useState(null);
   const [walletBalance, setWalletBalance] = useState(0);
+  const [walletHeldBalance, setWalletHeldBalance] = useState(0);
+  const [pendingWithdrawalBalance, setPendingWithdrawalBalance] = useState(0);
   const [activeTab, setActiveTab] = useState("payment");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +61,11 @@ export default function BookingDashboard() {
       const session = await api("/api/auth/me");
       const kind = session.user?.accountType || "client";
       setAccountType(kind);
-      setWalletBalance(session.user?.walletBalance ?? session.user?.balance ?? 0);
+      const walletData = await api("/api/wallet");
+      setWalletBalance(walletData.wallet?.availablePaisa || 0);
+      const pendingWithdrawals = (walletData.withdrawals || []).filter((item) => ["PENDING", "APPROVED"].includes(item.status)).reduce((total, item) => total + Number(item.amountPaisa || 0), 0);
+      setPendingWithdrawalBalance(pendingWithdrawals);
+      setWalletHeldBalance(Math.max(0, Number(walletData.wallet?.heldPaisa || 0) - pendingWithdrawals));
       if (kind === "partner") {
         const [partner, history] = await Promise.all([
           api("/api/partners/me"),
@@ -210,6 +217,50 @@ export default function BookingDashboard() {
     }
   }
 
+  async function payBooking(booking) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`/api/bookings/${booking.id}/pay`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({}) });
+      setNotice("Payment reserved from your wallet. It will be released after both people confirm completion.");
+      setSelectedBookingForPayment(null);
+      setReload((value) => value + 1);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function confirmCompletion(booking) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api(`/api/bookings/${booking.id}/confirm-completion`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({}) });
+      setNotice(result.message || "Your completion confirmation was saved.");
+      setReload((value) => value + 1);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function cancelBooking(booking) {
+    if (!window.confirm("Cancel this booking before payment?")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api(`/api/bookings/${booking.id}`, { method: "DELETE", headers: { "Idempotency-Key": crypto.randomUUID() } });
+      setNotice(result.message || "Booking cancelled.");
+      setSelectedBookingForPayment(null);
+      setReload((value) => value + 1);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+
+  async function disputeBooking(booking) {
+    if (!window.confirm("Raise a dispute? The reserved payment will stay frozen for Admin review.")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`/api/bookings/${booking.id}/dispute`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({}) });
+      setNotice("Dispute sent to Admin review. Payment is frozen.");
+      setReload((value) => value + 1);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setBusy(false); }
+  }
+
   if (!accountType)
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-10">
@@ -274,15 +325,7 @@ export default function BookingDashboard() {
 
         {/* Main Content */}
         <div className="space-y-6 rounded-3xl border border-white/15 bg-gradient-to-br from-[#231036]/85 via-[#180a26]/90 to-[#11061c]/95 p-6 text-white shadow-[0_24px_60px_rgba(10,4,22,0.5)] backdrop-blur-xl">
-          {/* Glossy Total Balance Card */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/20 bg-gradient-to-r from-white/15 via-white/10 to-pink-500/15 px-6 py-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur-md">
-            <span className="text-sm font-medium uppercase tracking-wider text-white/75">
-              Total balance
-            </span>
-            <span className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">
-              {money(walletBalance)}
-            </span>
-          </div>
+          {isPartner ? <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl border border-white/20 bg-gradient-to-r from-pink-600/70 to-purple-700/70 px-5 py-4 text-white"><p className="text-xs text-white/75">Available to withdraw</p><p className="mt-1 text-2xl font-bold">{money(walletBalance)}</p><button type="button" onClick={() => router.push("/settings/payment")} className="mt-3 rounded-full bg-white px-4 py-2 text-xs font-bold text-pink-800">Request withdrawal</button></div><div className="rounded-2xl border border-amber-200/30 bg-amber-500/15 px-5 py-4 text-white"><p className="text-xs text-white/75">Held outside withdrawals</p><p className="mt-1 text-2xl font-bold">{money(walletHeldBalance)}</p></div><div className="rounded-2xl border border-pink-200/30 bg-pink-500/15 px-5 py-4 text-white"><p className="text-xs text-white/75">Withdrawal awaiting payout</p><p className="mt-1 text-2xl font-bold">{money(pendingWithdrawalBalance)}</p></div></div> : <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/20 bg-gradient-to-r from-white/15 via-white/10 to-pink-500/15 px-6 py-4 shadow-[inset_0_1px_1px_rgba(255,255,255,0.3),0_10px_30px_rgba(0,0,0,0.25)] backdrop-blur-md"><span className="text-sm font-medium uppercase tracking-wider text-white/75">Total balance</span><span className="text-2xl font-bold tracking-tight text-white drop-shadow-sm">{money(walletBalance)}</span></div>}
 
           {error && (
             <p
@@ -305,7 +348,7 @@ export default function BookingDashboard() {
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-white/90">
-                  {isPartner ? "Client payments" : "Partner payments"}
+                  {isPartner ? "Booking payments" : "Partner payments"}
                 </h2>
                 <span className="text-xs text-white/50">
                   {bookings.length} {bookings.length === 1 ? "item" : "items"}
@@ -313,40 +356,18 @@ export default function BookingDashboard() {
               </div>
               {bookings.length === 0 ? (
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center text-sm text-white/60">
-                  No payment records yet.
+                  No booking payments yet.
                 </div>
               ) : (
                 <div className="space-y-3">
                   {bookings.map((booking) => {
-                    const personName = isPartner
-                      ? booking.client?.name || booking.clientName || "Client"
-                      : booking.partner?.name || booking.partnerName || "Partner";
-                    const amountText = money(booking.amountPaisa ?? booking.pricePaisa ?? booking.amount ?? 0);
-
-                    let statusLabel = "pending";
-                    let buttonStyle =
-                      "border-emerald-300/40 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),0_6px_16px_rgba(16,185,129,0.35)]";
-
-                    if (isPartner) {
-                      const isHold =
-                        booking.status === "hold" ||
-                        booking.status === "on_hold" ||
-                        booking.paymentStatus === "hold";
-                      if (isHold) {
-                        statusLabel = "hold";
-                        buttonStyle =
-                          "border-white/15 bg-white/15 text-white/60 shadow-none cursor-default";
-                      } else {
-                        statusLabel = "pending";
-                        buttonStyle =
-                          "border-red-300/40 bg-gradient-to-b from-red-500 to-rose-600 text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.4),0_6px_16px_rgba(239,68,68,0.35)]";
-                      }
-                    } else {
-                      const isConfirm =
-                        booking.status === "accepted_waiting_payment" ||
-                        booking.status === "confirmed";
-                      statusLabel = isConfirm ? "confirm" : "pending";
-                    }
+                    const counterpart = isPartner ? booking.client : booking.partner;
+                    const personName = counterpart?.name || (isPartner ? "Client" : "Partner");
+                    const amountText = money(booking.service?.amountPaisa || 0);
+                    const waitingPayment = booking.status === "accepted_waiting_payment" && !booking.payment;
+                    const awaitingConfirmations = ["waiting_for_both_confirmations", "client_confirmed", "partner_confirmed"].includes(booking.status);
+                    const alreadyConfirmed = isPartner ? Boolean(booking.partnerConfirmedAt) : Boolean(booking.clientConfirmedAt);
+                    const statusText = booking.status === "completed" ? "Paid to partner wallet" : booking.status === "disputed" ? "Frozen · Admin review" : booking.status === "client_confirmed" ? "Held · waiting for partner" : booking.status === "partner_confirmed" ? "Held · waiting for client" : booking.payment?.status === "HELD" ? "Wallet payment · held" : booking.status === "accepted_waiting_payment" ? "Payment due" : booking.status.replaceAll("_", " ");
 
                     return (
                       <div
@@ -354,29 +375,24 @@ export default function BookingDashboard() {
                         className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/15 bg-gradient-to-r from-white/10 via-white/5 to-white/10 px-5 py-3.5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.2),0_8px_24px_rgba(0,0,0,0.2)] backdrop-blur-md transition hover:border-pink-400/35 hover:bg-white/15"
                       >
                         <div className="flex items-center gap-3.5">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-gradient-to-br from-pink-500/40 to-purple-600/40 text-sm font-bold text-white shadow-inner">
-                            {personName.charAt(0).toUpperCase()}
-                          </div>
-                          <div>
+                          {counterpart?.avatar ? <img src={counterpart.avatar} alt="" className="h-11 w-11 rounded-full border border-white/30 object-cover" /> : <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-gradient-to-br from-pink-500/40 to-purple-600/40 text-sm font-bold text-white shadow-inner">{personName.charAt(0).toUpperCase()}</div>}
+                          <div className="min-w-0">
                             <p className="text-sm font-semibold text-white">
                               {personName}
                             </p>
                             <p className="text-xs text-white/65">
-                              amount : {amountText}
+                              {booking.service?.name} · {amountText}
                             </p>
+                            <p className="text-[11px] capitalize text-white/55">{statusText}</p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!isPartner && statusLabel === "confirm") {
-                              setSelectedBookingForTopUp(booking);
-                            }
-                          }}
-                          className={`min-w-[104px] rounded-full border px-5 py-1.5 text-xs font-semibold capitalize transition ${buttonStyle}`}
-                        >
-                          {statusLabel}
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {!isPartner && waitingPayment && <><button type="button" disabled={busy} onClick={() => setSelectedBookingForPayment(booking)} className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Pay / Confirm</button><button type="button" disabled={busy} onClick={() => cancelBooking(booking)} className="rounded-full border border-white/20 px-4 py-2 text-xs font-semibold text-white/80 disabled:opacity-50">Cancel</button></>}
+                          {isPartner && booking.status === "requested" && <><button type="button" disabled={busy} onClick={() => respond(booking, "accept")} className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Accept</button><button type="button" disabled={busy} onClick={() => respond(booking, "reject")} className="rounded-full border border-red-300/40 px-4 py-2 text-xs font-semibold text-red-100 disabled:opacity-50">Reject</button></>}
+                          {awaitingConfirmations && !alreadyConfirmed && booking.payment?.status === "HELD" && <button type="button" disabled={busy} onClick={() => confirmCompletion(booking)} className="rounded-full bg-emerald-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Confirm completion</button>}
+                          {awaitingConfirmations && booking.payment?.status === "HELD" && <button type="button" disabled={busy} onClick={() => disputeBooking(booking)} className="rounded-full border border-amber-200/40 px-3 py-2 text-xs font-semibold text-amber-100 disabled:opacity-50">Raise dispute</button>}
+                          {alreadyConfirmed && <span className="rounded-full bg-white/10 px-3 py-2 text-xs text-white/70">Your confirmation saved</span>}
+                        </div>
                       </div>
                     );
                   })}
@@ -446,10 +462,11 @@ export default function BookingDashboard() {
             Partner application and services
           </h2>
           <div className="rounded-xl bg-slate-50 p-4 text-sm">
-            Application status:{" "}
+            Partner status:{" "}
             <strong className="capitalize">
-              {profile?.status || "pending"}
+              {profile?.status === "approved" ? "active" : profile?.status || "active"}
             </strong>
+            <p className="mt-1 text-xs text-slate-600">Partner dashboard access does not require Admin approval. Complete your services to appear in the partner directory.</p>
             {profile?.reviewReason && (
               <p className="mt-1">Admin note: {profile.reviewReason}</p>
             )}
@@ -601,26 +618,22 @@ export default function BookingDashboard() {
                       </button>
                     </div>
                   )}
+                {accountType === "client" && ["requested", "accepted_waiting_payment"].includes(booking.status) && !booking.payment && !booking.topUpRequestId && (
+                  <button type="button" disabled={busy} onClick={() => cancelBooking(booking)} className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700 disabled:opacity-50">Cancel booking</button>
+                )}
               </div>
               {accountType === "client" &&
                 booking.status === "accepted_waiting_payment" &&
-                !booking.topUpStatus && (
-                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                    <p className="text-sm font-semibold text-amber-950">
-                      Your partner accepted this booking.
-                    </p>
-                    <p className="mt-1 text-sm text-amber-900">
-                      You can submit the transfer details for Admin review here.
-                      A verified transfer credits your wallet; booking payment
-                      and provider hold are not yet enabled.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBookingForTopUp(booking)}
-                      className="mt-3 rounded-lg bg-pink-600 px-4 py-2 text-sm font-semibold text-white"
-                    >
-                      Enter transfer details
-                    </button>
+                !booking.payment && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-pink-200 bg-pink-50 p-4">
+                    <div className="flex items-center gap-3">
+                      {booking.partner?.avatar ? <img src={booking.partner.avatar} alt="" className="h-12 w-12 rounded-full object-cover" /> : <span className="grid h-12 w-12 place-items-center rounded-full bg-pink-200 font-bold text-pink-800">{booking.partner?.name?.[0] || "P"}</span>}
+                      <div><p className="text-sm font-semibold text-pink-950">{booking.partner?.name || "Your partner"}</p><p className="text-sm text-pink-900">{booking.service.name} · {money(booking.service.amountPaisa)}</p><p className="text-xs text-pink-800">Partner accepted your request. Pay from your available wallet balance.</p></div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busy} onClick={() => setSelectedBookingForPayment(booking)} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Pay / Confirm</button>
+                      {booking.topUpStatus !== "pending" && <button type="button" onClick={() => setSelectedBookingForTopUp(booking)} className="rounded-lg border border-pink-300 bg-white px-4 py-2 text-sm font-semibold text-pink-800">Add wallet balance</button>}
+                    </div>
                   </div>
                 )}
               {accountType === "client" &&
@@ -633,10 +646,12 @@ export default function BookingDashboard() {
               {accountType === "client" &&
                 booking.topUpStatus === "approved" && (
                   <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">
-                    Admin verified the transfer and credited your wallet. This
-                    booking still awaits provider payment and is not confirmed.
+                    Admin verified the transfer and credited your wallet. Tap “Pay / Confirm” to reserve it for this booking.
                   </p>
                 )}
+              {booking.payment?.status === "HELD" && <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><p className="font-semibold">Payment held in the DateNexa wallet ledger · {booking.service.name} · {money(booking.service.amountPaisa)}</p><p>{booking.status === "client_confirmed" ? "Client confirmed. Waiting for partner confirmation." : booking.status === "partner_confirmed" ? "Partner confirmed. Waiting for client confirmation." : "Both client and partner must confirm completion before partner earnings are credited."}</p><div className="flex flex-wrap gap-2">{((accountType === "client" && !booking.clientConfirmedAt) || (accountType === "partner" && !booking.partnerConfirmedAt)) && <button type="button" disabled={busy} onClick={() => confirmCompletion(booking)} className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Confirm completion</button>}{booking.status !== "disputed" && <button type="button" disabled={busy} onClick={() => disputeBooking(booking)} className="rounded-lg border border-amber-400 px-3 py-2 text-sm font-semibold disabled:opacity-50">Raise dispute</button>}</div></div>}
+              {booking.payment?.status === "DISPUTED" && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Payment is frozen while Admin reviews this dispute.</p>}
+              {booking.payment?.status === "RELEASED" && <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">Both sides confirmed. Partner earnings were credited to the DateNexa wallet.</p>}
             </article>
           ))
         )}
@@ -651,9 +666,27 @@ export default function BookingDashboard() {
           }}
         />
       )}
+      {selectedBookingForPayment && <BookingPaymentDialog booking={selectedBookingForPayment} walletBalance={walletBalance} busy={busy} onClose={() => setSelectedBookingForPayment(null)} onPay={() => payBooking(selectedBookingForPayment)} onCancel={() => cancelBooking(selectedBookingForPayment)} onAddBalance={() => { const booking = selectedBookingForPayment; setSelectedBookingForPayment(null); setSelectedBookingForTopUp(booking); }} />}
         </div>
       </div>
     </main>
+  );
+}
+
+function BookingPaymentDialog({ booking, walletBalance, busy, onClose, onPay, onCancel, onAddBalance }) {
+  const partner = booking.partner || {};
+  const service = booking.service || {};
+  const enoughBalance = walletBalance >= (service.amountPaisa || 0);
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-[#160a24]/65 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="booking-payment-title" className="my-auto w-full max-w-md rounded-3xl border border-pink-100 bg-gradient-to-b from-white via-pink-50 to-white p-5 text-slate-900 shadow-2xl sm:p-6">
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-widest text-pink-700">DateNexa · Booking payment</p><h2 id="booking-payment-title" className="mt-1 text-xl font-extrabold">Confirm this payment</h2></div><button type="button" onClick={onClose} aria-label="Close" className="rounded-full bg-slate-100 px-3 py-1 text-xl">×</button></div>
+        <div className="mt-5 flex items-center gap-3 rounded-2xl border border-pink-100 bg-white p-3 shadow-sm">{partner.avatar ? <img src={partner.avatar} alt="" className="h-14 w-14 rounded-full object-cover" /> : <span className="grid h-14 w-14 place-items-center rounded-full bg-pink-100 text-lg font-bold text-pink-800">{partner.name?.[0] || "P"}</span>}<div className="min-w-0"><p className="truncate font-bold">{partner.name || "Your partner"}</p><p className="truncate text-sm text-slate-600">{service.name || "Booking service"}</p><p className="text-xs text-slate-500">Booking {booking.reference}</p></div></div>
+        <div className="mt-4 space-y-2 rounded-2xl bg-white p-4 text-sm"><div className="flex justify-between"><span className="text-slate-600">Service price</span><strong>{money(service.amountPaisa)}</strong></div><div className="flex justify-between"><span className="text-slate-600">Available wallet</span><strong>{money(walletBalance)}</strong></div><div className="flex justify-between border-t pt-2"><span className="font-semibold">Due now</span><strong className="text-lg text-pink-700">{money(service.amountPaisa)}</strong></div></div>
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">Payment will be reserved from your DateNexa wallet. The partner's share is credited after both of you confirm completion; if only one person confirms, the balance stays held. Manual wallet top-ups are checked by an admin. Provider checkout/escrow is not connected.</p>
+        <div className="mt-4 grid gap-2"><button type="button" disabled={busy || !enoughBalance} onClick={onPay} className="rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Please wait…" : enoughBalance ? "Confirm & pay from wallet" : "Wallet balance is not enough"}</button>{!enoughBalance && <button type="button" disabled={busy} onClick={onAddBalance} className="rounded-xl border border-pink-300 bg-white px-4 py-3 text-sm font-bold text-pink-800">Add wallet balance</button>}<button type="button" disabled={busy} onClick={onCancel} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600">Cancel booking</button></div>
+      </section>
+    </div>
   );
 }
 

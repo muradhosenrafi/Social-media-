@@ -23,6 +23,7 @@ export default function PostCard({
 }) {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   const author = post.user || {};
   const imageUrl =
@@ -89,7 +90,19 @@ export default function PostCard({
       <div className="mt-3.5 space-y-2.5">
         {post.title && <h3 className="text-base font-bold text-ink">{post.title}</h3>}
         {post.text && (
-          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink/90">{post.text}</p>
+          <div>
+            <p className={`whitespace-pre-wrap text-[15px] leading-relaxed text-ink/90 ${descriptionExpanded ? "" : "line-clamp-4"}`}>{post.text}</p>
+            {post.text.length > 260 && (
+              <button
+                type="button"
+                aria-expanded={descriptionExpanded}
+                onClick={() => setDescriptionExpanded((expanded) => !expanded)}
+                className="mt-1 text-sm font-semibold text-ink/65 hover:text-maroon-700 focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-maroon-200"
+              >
+                {descriptionExpanded ? "কম দেখুন" : "আরও দেখুন"}
+              </button>
+            )}
+          </div>
         )}
         <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-semibold">
           {post.budget != null && (
@@ -101,19 +114,19 @@ export default function PostCard({
       </div>
 
       {imageUrl && (
-        <div className="mt-3 overflow-hidden rounded-xl bg-muted">
+        <div className="mt-3 aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageUrl}
             alt="ডেটিং পোস্টের ছবি"
             loading="lazy"
-            className="max-h-[460px] w-full object-cover"
+            className="h-full w-full object-contain"
           />
         </div>
       )}
       {post.media?.resourceType === "video" && post.media.secureUrl && (
-        <div className="mt-3 overflow-hidden rounded-xl bg-black">
-          <video src={post.media.secureUrl} controls playsInline preload="metadata" className="max-h-[460px] w-full" />
+        <div className="mt-3 aspect-[4/3] w-full overflow-hidden rounded-xl bg-black">
+          <video src={post.media.secureUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
         </div>
       )}
 

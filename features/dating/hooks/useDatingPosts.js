@@ -144,6 +144,7 @@ export function useDatingPosts(tab, { enabled = true, onPendingCount } = {}) {
     loadingMore,
     error,
     loadMore,
+    refresh: () => loadPage(1, false),
     publishPost,
     toggleLike,
     addComment,

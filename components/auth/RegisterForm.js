@@ -21,9 +21,6 @@ import {
   UserIcon,
 } from "./Icons";
 
-// Set NEXT_PUBLIC_API_URL to the backend origin, for example http://localhost:5001.
-const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001").replace(/\/+$/, "");
-
 const genders = [
   { value: "male", label: "Male", Icon: MaleIcon },
   { value: "female", label: "Female", Icon: FemaleIcon },
@@ -90,7 +87,7 @@ const yearOptions = YEARS.map((y) => ({ value: String(y), label: String(y) }));
 export default function RegisterForm() {
   const router = useRouter();
   const [step, setStep] = useState("form"); // "form" | "otp"
-  const [contactMethod, setContactMethod] = useState("email");
+  const contactMethod = "email";
   const [form, setForm] = useState({
     firstName: "",
     lastName: "",
@@ -101,6 +98,7 @@ export default function RegisterForm() {
     year: "",
     contact: "",
     password: "",
+    confirmPassword: "",
     accountType: "client",
   });
   const [errors, setErrors] = useState({});
@@ -142,7 +140,7 @@ export default function RegisterForm() {
       setSuggestionsLoading(true);
       try {
         const params = new URLSearchParams({ firstName: form.firstName.trim(), lastName: form.lastName.trim() });
-        const response = await fetch(`${API_URL}/api/users/username-suggestions?${params}`);
+        const response = await fetch(`/api/users/username-suggestions?${params}`);
         const data = await response.json().catch(() => ({}));
         if (!active || !response.ok || !data.success) return;
         const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
@@ -214,6 +212,7 @@ export default function RegisterForm() {
     if (!form.password) er.password = "Enter a password.";
     else if (!PASSWORD_RE.test(form.password))
       er.password = "Use 8+ characters with at least 1 letter and 1 number.";
+    if (form.confirmPassword !== form.password) er.confirmPassword = "Passwords do not match.";
     return er;
   };
 
@@ -235,12 +234,13 @@ export default function RegisterForm() {
         lastName: form.lastName.trim(),
         gender: form.gender,
         dob,
-        [contactMethod]: contactValue,
+        email: contactValue,
         password: form.password,
+        confirmPassword: form.confirmPassword,
         accountType: form.accountType,
       };
       const sendRegistration = async (locationData = {}) => {
-        const response = await fetch(`${API_URL}/api/auth/register`, {
+        const response = await fetch("/api/auth/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...registration, ...locationData }),
@@ -290,7 +290,7 @@ export default function RegisterForm() {
 
       setStep("otp"); // success hole OTP screen e jabe
     } catch (err) {
-      setErrors({ form: `Could not connect to the DateNexa backend at ${API_URL}. Start the backend and check its .env settings.` });
+      setErrors({ form: "Could not connect to the DateNexa backend. Check that the backend and database are running." });
     } finally {
       setLoading(false);
     }
@@ -505,39 +505,23 @@ export default function RegisterForm() {
       </fieldset>
 
       <div className="mt-6">
-        <div className="mb-3 grid grid-cols-2 gap-2 rounded-2xl bg-[#f7f3fa] p-1">
-          {[{ value: "email", text: "Email" }, { value: "phone", text: "Phone number" }].map(({ value, text }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={contactMethod === value}
-              onClick={() => {
-                setContactMethod(value);
-                setForm((current) => ({ ...current, contact: "" }));
-                setErrors((current) => ({ ...current, contact: undefined, form: undefined }));
-              }}
-              className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd3e6] ${contactMethod === value ? "bg-white text-[#e91e63] shadow-sm" : "text-[#6b5b95] hover:text-[#1b1035]"}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
-        <label htmlFor="contact" className={label}>{contactMethod === "email" ? "Email address" : "Phone number"}</label>
+        <label htmlFor="contact" className={label}>Email address</label>
         <div className={field}>
           <MailIcon className="h-6 w-6 shrink-0" />
           <input
             id="contact"
-            type={contactMethod === "email" ? "email" : "tel"}
-            inputMode={contactMethod === "email" ? "email" : "tel"}
+            type="email"
+            inputMode="email"
             className={input}
-            placeholder={contactMethod === "email" ? "Enter your email address" : "Enter your phone number, e.g. +8801XXXXXXXXX"}
-            autoComplete={contactMethod === "email" ? "email" : "tel"}
+            placeholder="Enter your email address"
+            autoComplete="email"
             value={form.contact}
             onChange={set("contact")}
             aria-invalid={!!errors.contact}
           />
         </div>
         {errors.contact && <p className="mt-1.5 text-sm text-red-500">{errors.contact}</p>}
+        <p className="mt-1.5 text-xs text-[#8a82a8]">The verification code goes to this email. Phone signup is unavailable until SMS delivery is configured.</p>
       </div>
 
       <div className="mt-6">
@@ -570,6 +554,24 @@ export default function RegisterForm() {
         ) : (
           <p className="mt-1.5 text-sm text-[#8a82a8]">8+ characters, with a letter and a number.</p>
         )}
+      </div>
+
+      <div className="mt-6">
+        <label htmlFor="confirm-password" className={label}>Confirm password</label>
+        <div className={field}>
+          <LockIcon className="h-6 w-6 shrink-0" />
+          <input
+            id="confirm-password"
+            type="password"
+            className={input}
+            placeholder="Enter your password again"
+            autoComplete="new-password"
+            value={form.confirmPassword}
+            onChange={set("confirmPassword")}
+            aria-invalid={!!errors.confirmPassword}
+          />
+        </div>
+        {errors.confirmPassword && <p className="mt-1.5 text-sm text-red-500">{errors.confirmPassword}</p>}
       </div>
 
       {errors.form && (
