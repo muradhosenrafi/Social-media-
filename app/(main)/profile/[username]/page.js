@@ -3,7 +3,7 @@ import ProfilePosts from "@/components/profile/ProfilePosts";
 import ProfileComposer from "@/components/profile/ProfileComposer";
 import ProfileHeader from "@/components/profile/ProfileHeader";
 import ProfileTabs from "@/components/profile/ProfileTabs";
-import { fetchProfileByUsername, fetchUserPosts } from "@/lib/backend-directory";
+import { fetchProfileByUsername, fetchUserPostsPage } from "@/lib/backend-directory";
 import { requireAuth } from "@/lib/auth-session";
 
 export async function generateMetadata({ params }) {
@@ -20,7 +20,7 @@ export default async function ProfilePage({ params }) {
   if (username.trim().toLowerCase() !== profile.username.toLowerCase()) {
     redirect(`/profile/${encodeURIComponent(profile.username)}`);
   }
-  const posts = await fetchUserPosts(profile.username);
+  const page = await fetchUserPostsPage(profile.username);
 
   const isOwner = String(profile.id) === String(userId);
   const profileUser = {
@@ -36,7 +36,7 @@ export default async function ProfilePage({ params }) {
       <ProfileTabs key={`tabs-${profile.username}`} profile={profile} isOwner={isOwner} currentUserId={userId} />
       {isOwner && <ProfileComposer user={profileUser} />}
 
-      <ProfilePosts username={profile.username} initialPosts={posts} />
+      <ProfilePosts key={profile.username} username={profile.username} initialPosts={page.posts} initialCursor={page.nextCursor} />
     </div>
   );
 }

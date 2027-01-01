@@ -1,4 +1,4 @@
-import { proxyAuthenticatedAuthRequest } from "../../../../../lib/auth-proxy";
+import { proxyAuthenticatedAuthRequest } from "../../../../lib/auth-proxy";
 
 export async function POST(request) {
   return proxyAuthenticatedAuthRequest(request, "logout-all");

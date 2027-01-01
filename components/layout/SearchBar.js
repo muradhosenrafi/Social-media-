@@ -56,6 +56,23 @@ export default function SearchBar({ autoFocus = false, onDone, className = "" })
         placeholder={t("search.placeholder")}
         className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink/50"
       />
+      {query && (
+        <button
+          type="button"
+          onClick={() => setQuery("")}
+          aria-label={t("search.clear")}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-lg leading-none text-ink/50 hover:bg-surface hover:text-ink"
+        >
+          ×
+        </button>
+      )}
+      <button
+        type="submit"
+        aria-label={t("search.submit")}
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink/65 hover:bg-surface hover:text-maroon-700"
+      >
+        <SearchIcon />
+      </button>
     </form>
   );
 }

@@ -2,10 +2,22 @@
 
 import { useEffect, useState } from "react";
 import PersonRow from "@/components/sidebar/PersonRow";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 const EVENT = "dateNexa:dating-posted";
 
+function mergePeople(existing, incoming) {
+  const people = new Map(existing.filter((person) => person?.id && person?.username).map((person) => [person.id, person]));
+  if (Array.isArray(incoming)) {
+    for (const person of incoming) {
+      if (person?.id && person?.username && !people.has(person.id)) people.set(person.id, person);
+    }
+  }
+  return [...people.values()];
+}
+
 export default function DatingPosterList() {
+  const { t } = useLanguage();
   const [users, setUsers] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -18,9 +30,7 @@ export default function DatingPosterList() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.success) throw new Error(data.message || "Could not load dating post authors.");
     setUsers((current) => {
-      const start = append ? current : [];
-      const seen = new Set(start.map((user) => user.id));
-      return [...start, ...(data.users || []).filter((user) => !seen.has(user.id))];
+      return mergePeople(append ? current : [], data.users);
     });
     setCursor(data.nextCursor || null);
   };
@@ -35,7 +45,7 @@ export default function DatingPosterList() {
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) throw new Error(data.message || "Could not load dating post authors.");
         if (active) {
-          setUsers(data.users || []);
+          setUsers(mergePeople([], data.users));
           setCursor(data.nextCursor || null);
         }
       } catch (loadError) {
@@ -75,7 +85,7 @@ export default function DatingPosterList() {
       {error && <p role="status" className="text-xs text-red-600">{error}</p>}
       {cursor && (
         <button type="button" onClick={showMore} disabled={loadingMore} className="w-full rounded-lg px-3 py-2 text-sm font-semibold text-maroon-700 hover:bg-maroon-50 disabled:opacity-60">
-          {loadingMore ? "Loading…" : "More"}
+          {loadingMore ? "Loading…" : t("sidebar.seeMore")}
         </button>
       )}
     </section>

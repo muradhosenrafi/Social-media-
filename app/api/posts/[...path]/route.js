@@ -5,6 +5,7 @@ async function proxy(request, context) {
   return proxyPostRequest(request, path);
 }
 
+export const GET = proxy;
 export const POST = proxy;
 export const PATCH = proxy;
 export const DELETE = proxy;

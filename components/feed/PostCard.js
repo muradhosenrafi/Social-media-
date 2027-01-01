@@ -6,6 +6,7 @@ import Avatar from "@/components/ui/Avatar";
 import VerifiedBadge from "@/components/ui/VerifiedBadge";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import PostActions from "./PostActions";
+import FeedVideo from "./FeedVideo";
 import { deletePost, updatePost } from "@/lib/posts-store";
 
 export default function PostCard({ post }) {
@@ -128,9 +129,7 @@ export default function PostCard({ post }) {
         </div>
       )}
       {post.media?.resourceType === "video" && (
-        <div className="aspect-[4/3] w-full overflow-hidden bg-black">
-          <video src={post.media.secureUrl} controls playsInline preload="metadata" className="h-full w-full object-contain" />
-        </div>
+        <FeedVideo src={post.media.secureUrl} user={post.user} timeLabel={timeLabel} />
       )}
 
       {error && !editing && <p role="alert" className="px-4 pb-3 text-sm text-red-600">{error}</p>}

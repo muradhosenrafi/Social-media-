@@ -26,6 +26,9 @@ export default function PostCard({
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   const author = post.user || {};
+  const acceptedRequests = post.acceptedRequests?.length
+    ? post.acceptedRequests
+    : post.acceptedRequest ? [post.acceptedRequest] : [];
   const imageUrl =
     post.media?.resourceType === "image" && post.media.secureUrl
       ? post.media.secureUrl.replace("/image/upload/", "/image/upload/f_auto,q_auto,w_1200,c_limit/")
@@ -79,10 +82,10 @@ export default function PostCard({
         />
       )}
 
-      {post.uiStatus === REQUEST_STATUS.ACCEPTED && post.acceptedRequest?.requester?.name && (
+      {post.uiStatus === REQUEST_STATUS.ACCEPTED && acceptedRequests.length > 0 && (
         <p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700">
           {post.isOwner
-            ? `${post.acceptedRequest.requester.name}-এর সাথে রিকোয়েস্ট কনফার্ম হয়েছে।`
+            ? `${toBanglaNumber(acceptedRequests.length)}টি রিকোয়েস্ট কনফার্ম হয়েছে।`
             : `${author.name || "পোস্টদাতা"}-এর সাথে আপনার রিকোয়েস্ট কনফার্ম হয়েছে।`}
         </p>
       )}
