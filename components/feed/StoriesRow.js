@@ -51,7 +51,7 @@ export default function StoriesRow() {
               title={person.name}
               className="flex flex-col items-center rounded-2xl px-1 py-1 hover:text-maroon-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200"
             >
-              <span className="rounded-full bg-surface p-1 shadow-md ring-2 ring-maroon-700 ring-offset-2 ring-offset-surface">
+              <span className="rounded-full bg-surface p-1 shadow-md ring-2 ring-transparent ring-offset-2 ring-offset-surface">
                 <Avatar size={96} tone="soft" src={person.avatar} name={person.name} />
               </span>
               <span className="mt-3 block min-h-9 w-full overflow-hidden text-center text-xs font-semibold leading-4 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [overflow-wrap:anywhere]">{person.name}</span>

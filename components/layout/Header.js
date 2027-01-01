@@ -11,7 +11,7 @@ import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import Navbar from "./Navbar";
 import SearchBar from "./SearchBar";
 
-export default function Header({ initialProfile }) {
+export default function Header({ initialProfile, siteName = "DateNexa" }) {
   const { t } = useLanguage();
   const pathname = usePathname();
   const router = useRouter();
@@ -36,7 +36,7 @@ export default function Header({ initialProfile }) {
           aria-label={t("header.home")}
           className="flex shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-maroon-200"
         >
-          <Wordmark priority className="h-8 sm:h-9" />
+          {siteName === "DateNexa" ? <Wordmark priority className="h-8 sm:h-9" /> : <span className="text-xl font-extrabold text-maroon-700">{siteName}</span>}
         </Link>
 
         <SearchBar className="hidden w-full max-w-sm sm:flex" />

@@ -263,9 +263,9 @@ export default function BookingDashboard() {
 
   if (!accountType)
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-10">
+      <div className="booking-dashboard mx-auto w-full max-w-3xl px-4 py-10">
         <p>Loading your dashboard…</p>
-      </main>
+      </div>
     );
   const isPartner = accountType === "partner";
   const sidebarItems = isPartner
@@ -283,7 +283,7 @@ export default function BookingDashboard() {
       ];
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-6">
+    <div className="booking-dashboard mx-auto w-full max-w-6xl px-4 py-6">
       <div className="grid gap-6 md:grid-cols-[240px_1fr]">
         {/* Glossy Sidebar */}
         <aside className="flex flex-col justify-between rounded-3xl border border-white/15 bg-gradient-to-b from-[#2b123f]/90 via-[#1d0b2c]/95 to-[#140720]/95 p-5 text-white shadow-[0_20px_50px_rgba(15,5,30,0.55)] backdrop-blur-xl">
@@ -669,7 +669,7 @@ export default function BookingDashboard() {
       {selectedBookingForPayment && <BookingPaymentDialog booking={selectedBookingForPayment} walletBalance={walletBalance} busy={busy} onClose={() => setSelectedBookingForPayment(null)} onPay={() => payBooking(selectedBookingForPayment)} onCancel={() => cancelBooking(selectedBookingForPayment)} onAddBalance={() => { const booking = selectedBookingForPayment; setSelectedBookingForPayment(null); setSelectedBookingForTopUp(booking); }} />}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useState } from "react";
-import { ChevronDownIcon, MegaphoneIcon } from "@/components/ui/Icons";
+import { ChevronDownIcon } from "@/components/ui/Icons";
+import HomeOnlyAdSlot from "@/components/ads/HomeOnlyAdSlot";
 import { DatingSidebar } from "@/features/dating";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { currentUser } from "@/lib/mock-data";
@@ -58,11 +59,11 @@ export default function LeftSidebar({ initialProfile }) {
         <SidebarLink href="/friend-requests" label={t("sidebar.friendRequests")} count={friendCounts.incoming} />
         <SidebarLink href="/friends" label={t("sidebar.allFriends")} />
         {more && (
-          <SidebarLink
-            href="/ads"
-            label={t("sidebar.ads")}
-            icon={<MegaphoneIcon className="h-[18px] w-[18px]" />}
-          />
+          <>
+            <SidebarLink href="/dating" label={t("nav.dating")} />
+            <SidebarLink href="/messages" label={t("nav.messages")} />
+            <SidebarLink href="/saved" label="Saved posts" />
+          </>
         )}
       </nav>
 
@@ -76,6 +77,7 @@ export default function LeftSidebar({ initialProfile }) {
         <ChevronDownIcon className={`h-5 w-5 transition ${more ? "rotate-180" : ""}`} />
       </button>
 
+      <HomeOnlyAdSlot placement="leftbar" />
       <DatingPosterList />
     </aside>
   );

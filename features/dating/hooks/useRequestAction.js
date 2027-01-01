@@ -28,13 +28,21 @@ export function useRequestAction({
           );
           if (action === "accept") {
             const matchedReq = (post.incomingRequests || []).find((item) => item.id === requestId);
+            const acceptedRequest = matchedReq
+              ? { ...matchedReq, budget: data.request?.budget ?? matchedReq.budget, status: REQUEST_STATUS.ACCEPTED }
+              : post.acceptedRequest;
+            const acceptedRequests = acceptedRequest
+              ? [
+                  ...(post.acceptedRequests || []).filter((item) => item.id !== requestId),
+                  { ...acceptedRequest, status: REQUEST_STATUS.ACCEPTED },
+                ]
+              : post.acceptedRequests || [];
             return {
               ...post,
               uiStatus: REQUEST_STATUS.ACCEPTED,
               incomingRequests: remainingIncoming,
-              acceptedRequest: matchedReq
-                ? { ...matchedReq, status: REQUEST_STATUS.ACCEPTED }
-                : post.acceptedRequest,
+              acceptedRequest,
+              acceptedRequests,
             };
           }
           return {

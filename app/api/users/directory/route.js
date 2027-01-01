@@ -9,8 +9,12 @@ export async function GET(request) {
 
   try {
     const cursor = new URL(request.url).searchParams.get("cursor") || "";
-    const params = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-    const upstream = await fetch(`${API_URL}/api/users/directory${params}`, {
+    const search = new URL(request.url).searchParams.get("q") || "";
+    const params = new URLSearchParams();
+    if (cursor) params.set("cursor", cursor);
+    if (search) params.set("q", search);
+    const query = params.size ? `?${params.toString()}` : "";
+    const upstream = await fetch(`${API_URL}/api/users/directory${query}`, {
       headers: { Cookie: `dateNexa_session=${token}` },
       cache: "no-store",
     });

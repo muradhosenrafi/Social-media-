@@ -123,8 +123,8 @@ export function useDatingPosts(tab, { enabled = true, onPendingCount } = {}) {
         });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
-      }
-    } catch {}
+      } else return;
+    } catch { return; }
     try {
       const data = await datingApi.sharePost(post.id);
       setPosts((current) =>

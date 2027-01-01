@@ -35,19 +35,32 @@ async function compressPhoto(file) {
   return new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
 }
 
+function cropSideFor(size, zoom) {
+  return Math.min(size.width, size.height) / zoom;
+}
+
+function clampCropCenter(center, dimension, side) {
+  return dimension <= side ? dimension / 2 : Math.max(side / 2, Math.min(dimension - side / 2, center));
+}
+
 async function cropSquarePhoto(file, crop) {
   const bitmap = await createImageBitmap(file);
-  const side = Math.min(bitmap.width, bitmap.height) / crop.zoom;
-  const x = Math.max(0, Math.min(bitmap.width - side, crop.centerX - side / 2));
-  const y = Math.max(0, Math.min(bitmap.height - side, crop.centerY - side / 2));
+  const side = cropSideFor(bitmap, crop.zoom);
+  const x = clampCropCenter(crop.centerX, bitmap.width, side) - side / 2;
+  const y = clampCropCenter(crop.centerY, bitmap.height, side) - side / 2;
   const canvas = document.createElement("canvas");
   canvas.width = 800;
   canvas.height = 800;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not prepare the image.");
-  context.fillStyle = "#fff";
+  context.fillStyle = "#e5e7eb";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, x, y, side, side, 0, 0, canvas.width, canvas.height);
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const width = Math.min(bitmap.width, x + side) - left;
+  const height = Math.min(bitmap.height, y + side) - top;
+  const scale = canvas.width / side;
+  context.drawImage(bitmap, left, top, width, height, (left - x) * scale, (top - y) * scale, width * scale, height * scale);
   bitmap.close();
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
   if (!blob) throw new Error("Could not prepare the image.");
@@ -60,7 +73,7 @@ function clampPosition(value) {
 }
 
 export default function ProfileHeader({ profile, isOwner }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const verification = useVerification();
   const registeredProfile = useRegisteredProfile();
   const verified = isOwner ? verification.status === "verified" : profile.verified;
@@ -281,17 +294,46 @@ export default function ProfileHeader({ profile, isOwner }) {
     const previous = lastProfilePointer.current;
     if (!previous) return;
     const bounds = profileCropFrame.current.getBoundingClientRect();
-    const cropSide = Math.min(profileImageSize.width, profileImageSize.height) / profileCrop.zoom;
+    const cropSide = cropSideFor(profileImageSize, profileCrop.zoom);
     const scale = cropSide / bounds.width;
     const deltaX = (event.clientX - previous.x) * scale;
     const deltaY = (event.clientY - previous.y) * scale;
     lastProfilePointer.current = { x: event.clientX, y: event.clientY };
     if (event.buttons === 0) return;
-    const nextSide = Math.min(profileImageSize.width, profileImageSize.height) / profileCrop.zoom;
+    const nextSide = cropSide;
     setProfileCrop((crop) => ({
       ...crop,
-      centerX: Math.max(nextSide / 2, Math.min(profileImageSize.width - nextSide / 2, crop.centerX - deltaX)),
-      centerY: Math.max(nextSide / 2, Math.min(profileImageSize.height - nextSide / 2, crop.centerY - deltaY)),
+      centerX: clampCropCenter(crop.centerX - deltaX, profileImageSize.width, nextSide),
+      centerY: clampCropCenter(crop.centerY - deltaY, profileImageSize.height, nextSide),
+    }));
+  };
+
+  const minProfileZoom = profileImageSize.width && profileImageSize.height
+    ? Math.min(profileImageSize.width, profileImageSize.height) / Math.hypot(profileImageSize.width, profileImageSize.height)
+    : 1;
+  const changeProfileZoom = (value) => {
+    const zoom = Math.max(minProfileZoom, Math.min(5, value));
+    const side = cropSideFor(profileImageSize, zoom);
+    setProfileCrop((crop) => ({
+      zoom,
+      centerX: clampCropCenter(crop.centerX, profileImageSize.width, side),
+      centerY: clampCropCenter(crop.centerY, profileImageSize.height, side),
+    }));
+  };
+  const fitProfilePhoto = () => {
+    setProfileCrop({ centerX: profileImageSize.width / 2, centerY: profileImageSize.height / 2, zoom: minProfileZoom });
+  };
+  const moveProfileCropWithKeyboard = (event) => {
+    const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const direction = directions[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const side = cropSideFor(profileImageSize, profileCrop.zoom);
+    const step = side * (event.shiftKey ? 0.1 : 0.02);
+    setProfileCrop((crop) => ({
+      ...crop,
+      centerX: clampCropCenter(crop.centerX - direction[0] * step, profileImageSize.width, side),
+      centerY: clampCropCenter(crop.centerY - direction[1] * step, profileImageSize.height, side),
     }));
   };
 
@@ -504,7 +546,7 @@ export default function ProfileHeader({ profile, isOwner }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="profile-photo-crop-title"
-            className="w-full max-w-md overflow-hidden rounded-2xl bg-surface text-ink shadow-2xl"
+            className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-surface text-ink shadow-2xl"
           >
             <header className="flex items-center justify-between border-b border-ink/10 px-5 py-4">
               <h2 id="profile-photo-crop-title" className="text-lg font-bold">{t("profile.editPhoto")}</h2>
@@ -518,10 +560,14 @@ export default function ProfileHeader({ profile, isOwner }) {
               </button>
             </header>
             <div className="flex flex-col items-center gap-4 p-5">
-              <p className="text-sm text-ink/70">{t("profile.dragProfilePhoto")}</p>
+              <p className="text-center text-sm text-ink/70">{t("profile.dragProfilePhoto")}</p>
               <div
                 ref={profileCropFrame}
-                className="relative aspect-square w-[min(72vw,18rem)] max-w-full touch-none overflow-hidden rounded-xl bg-black/10"
+                role="group"
+                tabIndex={0}
+                aria-label={lang === "bn" ? "গোল প্রোফাইল ছবির প্রিভিউ। তীরচিহ্ন দিয়ে সরান।" : "Circular profile preview. Use arrow keys to move."}
+                onKeyDown={moveProfileCropWithKeyboard}
+                className="relative aspect-square w-[min(72vw,18rem)] max-w-full touch-none overflow-hidden rounded-full bg-[#e5e7eb] ring-2 ring-maroon-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-maroon-700"
                 onPointerDown={(event) => {
                   event.currentTarget.setPointerCapture(event.pointerId);
                   lastProfilePointer.current = { x: event.clientX, y: event.clientY };
@@ -531,22 +577,18 @@ export default function ProfileHeader({ profile, isOwner }) {
                 onPointerCancel={() => { lastProfilePointer.current = null; }}
               >
                 {profileImageSize.width > 0 && (() => {
-                  const cropSide = Math.min(profileImageSize.width, profileImageSize.height) / profileCrop.zoom;
+                  const cropSide = cropSideFor(profileImageSize, profileCrop.zoom);
                   const scale = profileFrameSize / cropSide;
                   return (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={profilePreviewUrl}
-                      alt={t("profile.editPhoto")}
-                      draggable="false"
+                    <img src={profilePreviewUrl} alt={t("profile.editPhoto")} draggable="false"
                       className="pointer-events-none absolute max-w-none select-none"
                       style={{
                         width: profileImageSize.width * scale,
                         height: profileImageSize.height * scale,
                         left: profileFrameSize / 2 - profileCrop.centerX * scale,
                         top: profileFrameSize / 2 - profileCrop.centerY * scale,
-                      }}
-                    />
+                      }} />
                   );
                 })()}
               </div>
@@ -554,22 +596,22 @@ export default function ProfileHeader({ profile, isOwner }) {
                 <span>{t("profile.zoom")}</span>
                 <input
                   type="range"
-                  min="1"
-                  max="3"
-                  step="0.05"
+                  min={minProfileZoom}
+                  max="5"
+                  step="any"
                   value={profileCrop.zoom}
                   onChange={(event) => {
-                    const zoom = Number(event.target.value);
-                    const side = Math.min(profileImageSize.width, profileImageSize.height) / zoom;
-                    setProfileCrop((crop) => ({
-                      zoom,
-                      centerX: Math.max(side / 2, Math.min(profileImageSize.width - side / 2, crop.centerX)),
-                      centerY: Math.max(side / 2, Math.min(profileImageSize.height - side / 2, crop.centerY)),
-                    }));
+                    changeProfileZoom(Number(event.target.value));
                   }}
                   className="min-w-0 flex-1 accent-maroon-700"
                 />
               </label>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button type="button" aria-label="Zoom out" onClick={() => changeProfileZoom(profileCrop.zoom / 1.15)} className="rounded-full bg-muted px-3 py-1 text-sm font-bold">−</button>
+                <button type="button" aria-label="Zoom in" onClick={() => changeProfileZoom(profileCrop.zoom * 1.15)} className="rounded-full bg-muted px-3 py-1 text-sm font-bold">+</button>
+                <button type="button" onClick={fitProfilePhoto} className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">{lang === "bn" ? "পুরো ছবি দেখান" : "Fit full photo"}</button>
+                <button type="button" onClick={() => setProfileCrop({ centerX: profileImageSize.width / 2, centerY: profileImageSize.height / 2, zoom: 1 })} className="rounded-full bg-muted px-3 py-1 text-xs font-semibold">{lang === "bn" ? "রিসেট" : "Reset"}</button>
+              </div>
               {uploadError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{uploadError}</p>}
               <button
                 type="button"

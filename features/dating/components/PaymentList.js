@@ -47,18 +47,23 @@ export default function PaymentList({ role, currentUserId = "", balance = 0, pay
     amount: payment.amount,
   }));
   for (const post of confirmedPosts) {
-    const requestId = post.acceptedRequest?.id;
-    if (!requestId || paidRequestIds.has(requestId)) continue;
-    const client = post.acceptedClient;
-    const partner = post.acceptedPartner;
-    const counterpart = role === "partner" ? client : partner;
-    if (currentUserId && counterpart?.id === currentUserId) continue;
-    items.push({
-      id: `accepted-${requestId}`, kind: "accepted", datingRequestId: requestId,
-      postId: post.id, postTitle: post.title, amount: post.acceptedRequest?.budget ?? post.budget ?? 0,
-      name: counterpart?.name || (role === "partner" ? "Client" : "Partner"), avatar: counterpart?.avatar,
-      status: "AWAITING_PAYMENT", client, partner, createdAt: post.acceptedRequest?.createdAt || post.createdAt,
-    });
+    const acceptedRequests = post.acceptedRequests?.length
+      ? post.acceptedRequests
+      : post.acceptedRequest ? [post.acceptedRequest] : [];
+    for (const request of acceptedRequests) {
+      const requestId = request.id;
+      if (!requestId || paidRequestIds.has(requestId)) continue;
+      const client = request.client || post.acceptedClient;
+      const partner = request.partner || post.acceptedPartner;
+      const counterpart = role === "partner" ? client : partner;
+      if (currentUserId && counterpart?.id === currentUserId) continue;
+      items.push({
+        id: `accepted-${requestId}`, kind: "accepted", datingRequestId: requestId,
+        postId: post.id, postTitle: post.title, amount: request.budget ?? post.budget ?? 0,
+        name: counterpart?.name || (role === "partner" ? "Client" : "Partner"), avatar: counterpart?.avatar,
+        status: "AWAITING_PAYMENT", client, partner, createdAt: request.createdAt || post.createdAt,
+      });
+    }
   }
   items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
